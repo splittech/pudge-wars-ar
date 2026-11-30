@@ -25,6 +25,7 @@ namespace Game.Tests.EditMode.Input
         private CompositeDisposable _subscriptions;
         private GameObject _uiRoot;
         private EventSystem _previousEventSystem;
+        private int _interruptions;
 
         private readonly List<Vector2> _taps = new();
         private readonly List<DragPhase> _dragPhases = new();
@@ -42,11 +43,13 @@ namespace Game.Tests.EditMode.Input
             _taps.Clear();
             _dragPhases.Clear();
             _pinchTwists.Clear();
+            _interruptions = 0;
 
             _subscriptions = new CompositeDisposable(
                 _gestures.Tap.Subscribe(_taps.Add),
                 _gestures.Drag.Subscribe(drag => _dragPhases.Add(drag.Phase)),
-                _gestures.PinchTwist.Subscribe(_pinchTwists.Add));
+                _gestures.PinchTwist.Subscribe(_pinchTwists.Add),
+                _gestures.Interrupted.Subscribe(_ => _interruptions++));
         }
 
         public override void TearDown()
@@ -295,6 +298,37 @@ namespace Game.Tests.EditMode.Input
             Release(mouse.leftButton, time: StartTime + 1.0);
             _gestures.Tick();
 
+            Assert.That(_taps, Is.Empty);
+        }
+
+        [Test]
+        public void Tick_TouchStartsOverUi_PublishesInterruptionWithoutTap()
+        {
+            CreateUi();
+            Begin(1, new Vector2(10, 100), StartTime);
+            End(1, new Vector2(10, 100), StartTime + 0.1);
+
+            Assert.That(_interruptions, Is.GreaterThan(0));
+            Assert.That(_taps, Is.Empty);
+        }
+
+        [Test]
+        public void Tick_DragBegins_InterruptsPendingGameplayTap()
+        {
+            Begin(1, new Vector2(100, 100), StartTime);
+            Move(1, new Vector2(300, 100), StartTime + 0.05);
+
+            Assert.That(_interruptions, Is.EqualTo(1));
+            Assert.That(_taps, Is.Empty);
+        }
+
+        [Test]
+        public void Tick_SecondFingerAppears_InterruptsBeforePinchChanges()
+        {
+            Begin(1, new Vector2(100, 100), StartTime);
+            Begin(2, new Vector2(300, 100), StartTime + 0.05);
+
+            Assert.That(_interruptions, Is.GreaterThan(0));
             Assert.That(_taps, Is.Empty);
         }
 

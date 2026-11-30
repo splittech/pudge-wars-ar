@@ -241,7 +241,13 @@ namespace Game.Tests.EditMode
             object input = kind == ActionKind.Throw ? (object)Vector2.zero : Game.Core.Economy.UpgradeId.Hook;
 
             // Act.
-            method.Invoke(hero, new[] { input, 1u, (object)hero.SessionEpoch, initiator });
+            object[] arguments = { input, 1u, hero.SessionEpoch, initiator };
+            if (kind == ActionKind.Throw)
+            {
+                arguments = new object[] { input, 1u, hero.SessionEpoch, 1u, initiator };
+            }
+
+            method.Invoke(hero, arguments);
             initiator.Flush();
             other.Flush();
 
@@ -340,6 +346,42 @@ namespace Game.Tests.EditMode
             Assert.That(manager.Roster.Players, Is.Empty);
         }
 
+        [Test]
+        public void RoomBots_HostOnlySpawnAndHumanPlacement_StartSoloMatch()
+        {
+            var manager = _managerRoot.GetComponent<PudgeNetworkManager>();
+            Assert.That(manager.ConfigureHostedGameMode(GameMode.RoomFreeForAll), Is.True);
+            NetworkConnectionToClient connection = StartTestServer();
+            _simulation.ConfigureRules(
+                Setup.MatchConfig(),
+                new EconomyConfigData(150, 50, 10, 0, new[] { 100 }));
+            _factory.EnsureMatchState();
+            HeroNet human = _factory.SpawnPlayer(connection);
+            var match = _arenaRoot.GetComponentInChildren<MatchStateNet>();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic;
+            var lobby = typeof(MatchStateNet).GetMethod("LobbyAction", flags);
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)6, Team.A, false, false }), Is.False);
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)6, Team.A, false, true }), Is.True);
+            Assert.That(match.Players.Count, Is.EqualTo(2));
+            Assert.That(match.Players[1].IsBot, Is.True);
+            Assert.That(match.Players[1].Ready, Is.True);
+            Assert.That(_simulation.HeroCount, Is.EqualTo(2));
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)7, Team.A, false, true }), Is.True);
+            Assert.That(_simulation.HeroCount, Is.EqualTo(1));
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)6, Team.A, false, true }), Is.True);
+            manager.Roster.SetReady(human.SessionPlayerId, true);
+            Assert.That(match.CanStart, Is.True);
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)2, Team.A, false, true }), Is.True);
+            Assert.That(lobby.Invoke(match, new object[] { human.SessionPlayerId, (byte)6, Team.A, false, true }), Is.False);
+            byte[] payload = Game.Core.Geometry.RoomArenaCodec.Encode(
+                new Game.Core.Geometry.RoomArena(RoomArenaTests.Rectangle(-10, -8, 10, 8)));
+            var submit = typeof(MatchStateNet).GetMethod("SubmitRoom", flags);
+            Assert.That(submit.Invoke(match, new object[] { payload, true, null }), Is.True);
+            var confirm = typeof(MatchStateNet).GetMethod("ConfirmRoom", flags);
+            Assert.That(confirm.Invoke(match, new object[] { human.SessionPlayerId, match.RoomRevision }), Is.True);
+            Assert.That(_simulation.Rules.Phase, Is.EqualTo(MatchPhase.Countdown));
+        }
         [Test]
         public void RoomMap_HostOnlyAndRevisionGate_PreventPrematureCountdown()
         {
@@ -680,6 +722,3 @@ namespace Game.Tests.EditMode
         }
     }
 }
-
-
-

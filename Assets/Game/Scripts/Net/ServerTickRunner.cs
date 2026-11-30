@@ -54,6 +54,7 @@ namespace Game.Net
             {
                 // A new simulation can be created immediately before this render frame.
                 double start = Math.Max(_simulation.Time, now - (steps - i) * (double)StepDelta);
+                _factory.StepBots(start);
                 _commands.Flush(start);
                 _simulation.Step(StepDelta, start);
                 _commands.CompleteStep();

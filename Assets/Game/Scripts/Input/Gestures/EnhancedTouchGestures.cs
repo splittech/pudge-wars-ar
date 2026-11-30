@@ -30,6 +30,7 @@ namespace Game.Input.Gestures
         private readonly float _dragThresholdPixels;
 
         private readonly Subject<Vector2> _tap = new();
+        private readonly Subject<Unit> _interrupted = new();
         private readonly Subject<DragGesture> _drag = new();
         private readonly Subject<PinchTwistGesture> _pinchTwist = new();
 
@@ -51,6 +52,7 @@ namespace Game.Input.Gestures
 #endif
 
         public Observable<Vector2> Tap => _tap;
+        public Observable<Unit> Interrupted => _interrupted;
         public Observable<DragGesture> Drag => _drag;
         public Observable<PinchTwistGesture> PinchTwist => _pinchTwist;
 
@@ -97,6 +99,7 @@ namespace Game.Input.Gestures
             EnhancedTouchSupport.Disable();
 
             _tap.Dispose();
+            _interrupted.Dispose();
             _drag.Dispose();
             _pinchTwist.Dispose();
         }
@@ -150,6 +153,10 @@ namespace Game.Input.Gestures
             _primaryTouchId = touchId;
             _isPrimaryIgnored = ignored;
             _isDragging = false;
+            if (ignored)
+            {
+                _interrupted.OnNext(Unit.Default);
+            }
         }
 
         private void UpdatePrimary(Vector2 startPosition, Vector2 position, bool moved)
@@ -172,6 +179,7 @@ namespace Game.Input.Gestures
             if (HasMovedBeyondThreshold(startPosition, position))
             {
                 _isDragging = true;
+                _interrupted.OnNext(Unit.Default);
                 _drag.OnNext(new DragGesture(DragPhase.Began, startPosition, position));
             }
         }
@@ -188,6 +196,10 @@ namespace Game.Input.Gestures
                 {
                     _tap.OnNext(position);
                 }
+                else
+                {
+                    _interrupted.OnNext(Unit.Default);
+                }
             }
 
             _primaryTouchId = NoTouch;
@@ -198,6 +210,7 @@ namespace Game.Input.Gestures
         /// </summary>
         private void IgnorePrimary(Vector2 startPosition, Vector2 position)
         {
+            _interrupted.OnNext(Unit.Default);
             if (_isDragging && !_isPrimaryIgnored)
             {
                 _drag.OnNext(new DragGesture(DragPhase.Cancelled, startPosition, position));

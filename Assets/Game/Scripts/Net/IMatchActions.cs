@@ -8,6 +8,7 @@ namespace Game.Net
         void SelectTeam(Team team);
         void SetReady(bool ready);
         void StartMatch();
+        void ChangeBots(bool add);
         void ArenaPlaced();
         void Rematch();
         void ReturnToLobby();

@@ -42,7 +42,7 @@ namespace Game.App
             _hero = hero.ToData();
             _hook = hook.ToData();
             bool networkSession = Mirror.NetworkServer.active || Mirror.NetworkClient.active;
-            _view.Configure(_arena, _hook.Range);
+            _view.Configure(_arena);
             _view.SetSandboxVisible(!networkSession);
             enabled = Debug.isDebugBuild && !networkSession;
             if (enabled)

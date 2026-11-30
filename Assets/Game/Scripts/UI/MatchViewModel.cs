@@ -49,6 +49,9 @@ namespace Game.UI
         private ReactiveProperty<bool> _startVisible;
         public ReactiveProperty<bool> StartVisible => _startVisible ??= Property<bool>(false);
 
+        private ReactiveProperty<bool> _botControlsVisible;
+        public ReactiveProperty<bool> BotControlsVisible => _botControlsVisible ??= Property<bool>(false);
+
         private ReactiveProperty<bool> _canStart;
         public ReactiveProperty<bool> CanStart => _canStart ??= Property<bool>(false);
 
@@ -244,6 +247,7 @@ namespace Game.UI
                 return;
             }
 
+            BotControlsVisible.Value = _match.IsRoom && _match.IsHost;
             TeamA.Value = TeamText(Team.A);
             TeamB.Value = TeamText(Team.B);
             TeamControlsVisible.Value = !_match.IsRoom;
@@ -461,6 +465,16 @@ namespace Game.UI
         public void ToggleReady()
         {
             _hero?.MatchActions?.SetReady(!IsReady());
+        }
+
+        public void AddBot()
+        {
+            _hero?.MatchActions?.ChangeBots(true);
+        }
+
+        public void RemoveBot()
+        {
+            _hero?.MatchActions?.ChangeBots(false);
         }
 
         public void StartMatch()

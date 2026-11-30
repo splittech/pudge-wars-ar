@@ -1,0 +1,131 @@
+name: Unity Android CI
+
+on:
+  push:
+    branches: [release]
+  pull_request:
+    branches: [release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  external-pr:
+    name: External PR requires a trusted run
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Explain required trusted verification
+        run: |
+          echo '::error::Unity verification needs a trusted branch run. Fork code is not executed with licensing secrets. A maintainer must review and copy the changes to a branch in this repository.'
+          exit 1
+
+  verify-and-build:
+    name: EditMode and Android ARM64 APK
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      UNITY_NON_INTERACTIVE: '1'
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - name: Check Personal license secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          for secret in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Missing repository secret: $secret. See Docs/ci.md."
+              exit 1
+            fi
+          done
+      - name: Checkout with Git LFS
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Verify Git LFS objects
+        run: git lfs fsck
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore NuGet packages before Unity import
+        run: |
+          dotnet tool restore
+          dotnet nugetforunity restore .
+
+      - name: Prepare runner disk and Unity dependencies
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libglu1-mesa libxcursor1 libxinerama1
+          df -h .
+
+      - name: Install official Unity CLI
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://unity.com/install.sh --output "$RUNNER_TEMP/install-unity-cli.sh"
+          bash "$RUNNER_TEMP/install-unity-cli.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install project Editor and Android tools
+        run: |
+          unity --version
+          unity install 6000.6.5f1 --changeset 3ff58d469c8a --module android --child-modules --accept-eula --yes
+
+      - name: Activate Personal license (experimental)
+        timeout-minutes: 12
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: bash Scripts/ci/Activate-PersonalLicense.sh
+      - name: Record build metadata
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path Artifacts -Force | Out-Null
+          $revision = git rev-parse HEAD
+          $cliVersion = unity --version
+          @{
+            commit = $revision
+            sourceCommit = $env:GITHUB_SHA
+            runId = $env:GITHUB_RUN_ID
+            runAttempt = $env:GITHUB_RUN_ATTEMPT
+            runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            unity = '6000.6.5f1'
+            unityCli = "$cliVersion"
+            target = 'Android IL2CPP ARM64 Development APK'
+            utc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json | Set-Content Artifacts/build-metadata.json
+
+      - name: Run EditMode then build APK through Unity CLI
+        run: xvfb-run --auto-servernum pwsh -NoProfile -File Scripts/ci/Run-UnityChecks.ps1 -SkipRestore
+
+      - name: Verify dependency locks were preserved
+        run: git diff --exit-code -- Packages/manifest.json Packages/packages-lock.json Assets/packages.config Assets/NuGet.config .config/dotnet-tools.json
+
+      - name: Remove temporary Personal license data
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/unity-personal-activation"
+          rm -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
+      - name: Upload reports and APK
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            Artifacts/
+            Builds/Android/*.apk
+          retention-days: 30
+          if-no-files-found: warn

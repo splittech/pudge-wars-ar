@@ -45,6 +45,8 @@ namespace Game.Net
         public uint ClientTick;
         public bool HasMoveTarget;
         public Vector2 Target;
+        public uint ActionSequence;
+        public bool IsThrow;
         public uint SessionEpoch;
     }
 
@@ -59,5 +61,11 @@ namespace Game.Net
         public float MoveSpeed;
         public bool Alive;
         public bool IsPulled;
+        public Vector2 Facing;
+        public Vector2 PendingThrowDirection;
+        public bool HasPendingThrow;
+        public bool HookActive;
+        public float TurnSpeed;
+        public uint ActionSequence;
     }
 }

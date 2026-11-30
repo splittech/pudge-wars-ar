@@ -14,5 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.Configs.HeroConfig
   _maxHp: 1000
   _moveSpeed: 3.2
+  _turnSpeed: 360
   _radius: 0.5
   _respawnTime: 4
+  _enemyTerritoryGracePeriod: 5
+  _enemyTerritoryDamageInterval: 1
+  _enemyTerritoryDamage: 50

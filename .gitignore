@@ -117,3 +117,10 @@ Desktop.ini
 
 # JetBrains Rider
 .idea/
+
+# Local and CI verification reports
+/Artifacts/
+
+# Unity licensing files must remain outside source control.
+*.ulf
+*.alf

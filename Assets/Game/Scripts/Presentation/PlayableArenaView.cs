@@ -6,7 +6,6 @@ using Game.Core.Match;
 using Game.Input.Routing;
 
 using UnityEngine;
-using VContainer;
 using Unity.Mathematics;
 
 namespace Game.Presentation
@@ -18,24 +17,35 @@ namespace Game.Presentation
         [SerializeField] private Transform _floor;
         [SerializeField] private Transform _river;
         [SerializeField] private LineRenderer _hook;
-        [SerializeField] private LineRenderer _aim;
         [SerializeField] private float _hookWidth = 0.12f;
-        [SerializeField] private float _aimWidth = 0.045f;
 
         [SerializeField] private Camera _camera;
 
-        private InputRouter _router;
-        private float _range;
         private Vector2 _size;
         private float _aspect;
         private RoomArena _cameraRoom;
         private bool _cameraAR;
         private Vector2 _defaultSize;
         private Vector3 _cameraHome;
+        private FacingIndicator _heroFacing;
+        private FacingIndicator _dummyFacing;
         private void Awake()
         {
             ArenaLineRenderer.Initialize(_hook);
-            ArenaLineRenderer.Initialize(_aim);
+            EnsureFacingIndicators();
+        }
+
+        private void EnsureFacingIndicators()
+        {
+            if (_heroFacing == null)
+            {
+                _heroFacing = FacingIndicator.Create(transform, _hero.GetComponent<Renderer>().sharedMaterial);
+            }
+
+            if (_dummyFacing == null)
+            {
+                _dummyFacing = FacingIndicator.Create(transform, _dummy.GetComponent<Renderer>().sharedMaterial);
+            }
         }
 
         private void LateUpdate()
@@ -44,39 +54,10 @@ namespace Game.Presentation
             _floor.gameObject.SetActive(!room);
             _river.gameObject.SetActive(!room);
             UpdateRoomCamera();
-
-            var hero = Game.Net.HeroNet.Local;
-            if (ReferenceEquals(hero, null))
-            {
-                return;
-            }
-
-            bool visible = hero.CanAct && hero.Alive;
-            _aim.gameObject.SetActive(visible);
-            if (!visible)
-            {
-                return;
-            }
-
-            var aim = _router.Aim.CurrentValue;
-            _aim.enabled = aim.IsActive;
-            float range = hero.CurrentStatus.Range > 0 ? hero.CurrentStatus.Range : _range;
-            Vector3 position = hero.DisplayPosition;
-            Color color = aim.IsInCancelZone ? Color.red : new Color(0.5f, 1, 0.7f);
-            _aim.startColor = color;
-            _aim.endColor = color;
-            DrawAim(new float2(position.x, position.z), aim, range);
         }
 
-        [Inject]
-        public void Construct(InputRouter router)
+        public void Configure(ArenaConfigData arena)
         {
-            _router = router;
-        }
-
-        public void Configure(ArenaConfigData arena, float range)
-        {
-            _range = range;
             _size = new Vector2(arena.Size.x, arena.Size.y);
             _defaultSize = _size;
             _cameraHome = _camera.transform.position;
@@ -87,10 +68,12 @@ namespace Game.Presentation
 
         public void SetSandboxVisible(bool visible)
         {
+            EnsureFacingIndicators();
             _hero.gameObject.SetActive(visible);
             _dummy.gameObject.SetActive(visible);
+            _heroFacing.gameObject.SetActive(visible);
+            _dummyFacing.gameObject.SetActive(visible);
             _hook.gameObject.SetActive(visible);
-            _aim.gameObject.SetActive(visible);
         }
 
         private void FitCamera()
@@ -143,6 +126,8 @@ namespace Game.Presentation
             _hero.localPosition = Point(heroPosition.x, heroPosition.y, 0.75f);
             _dummy.localPosition = Point(dummyPosition.x, dummyPosition.y, 0.75f);
             _dummy.localScale = dummy.Alive ? new Vector3(1, 0.75f, 1) : new Vector3(1, 0.3f, 1);
+            RenderFacing(_hero, _heroFacing, hero);
+            RenderFacing(_dummy, _dummyFacing, dummy);
             HookState hook = simulation.GetHook(0);
             _hook.enabled = hook.Phase != HookPhase.Idle;
             float2 tip = hook.Tip;
@@ -168,25 +153,16 @@ namespace Game.Presentation
                 new Vector2(tip.x, tip.y),
                 0.5f,
                 _hookWidth);
-            AimState aim = _router.Aim.CurrentValue;
-            _aim.enabled = aim.IsActive;
-            Color color = aim.IsInCancelZone ? Color.red : new Color(0.5f, 1, 0.7f);
-            _aim.startColor = color;
-            _aim.endColor = color;
-            DrawAim(hero.Pos, aim, _range);
         }
 
-        private void DrawAim(float2 position, AimState aim, float range)
+        private static void RenderFacing(Transform body, FacingIndicator indicator, HeroState hero)
         {
-            ArenaLineRenderer.Draw(
-                _aim,
-                transform,
-                new Vector2(position.x, position.y),
-                default,
-                0,
-                new Vector2(position.x + aim.Direction.x * range, position.y + aim.Direction.y * range),
-                0.55f,
-                _aimWidth);
+            var facing = new Vector2(hero.Facing.x, hero.Facing.y);
+            indicator.Render(body.localPosition, facing, hero.Alive);
+            if (facing.sqrMagnitude > 0)
+            {
+                body.localRotation = Quaternion.Euler(0, Mathf.Atan2(facing.x, facing.y) * Mathf.Rad2Deg, 0);
+            }
         }
 
         private static Vector3 Point(float x, float y, float height) => new(x, height, y);

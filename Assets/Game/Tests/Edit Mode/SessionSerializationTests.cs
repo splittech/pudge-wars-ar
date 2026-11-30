@@ -30,10 +30,34 @@ namespace Game.Tests.EditMode
                     writer.WriteHookNetState(new HookNetState { Phase = HookPhase.Pulling, Origin = new Vector2(-4, 2), Dir = Vector2.right, StartTime = 100.25, TurnTime = 101, TurnLength = 8, RequestId = uint.MaxValue, SessionEpoch = 1 });
                     break;
                 case 4:
-                    writer.WriteMovementFrame(new MovementFrame { Sequence = uint.MaxValue, ClientTick = uint.MaxValue, HasMoveTarget = true, Target = new Vector2(2, -3), SessionEpoch = 1 });
+                    writer.WriteMovementFrame(new MovementFrame
+                    {
+                        Sequence = uint.MaxValue,
+                        ClientTick = uint.MaxValue,
+                        HasMoveTarget = true,
+                        Target = new Vector2(2, -3),
+                        SessionEpoch = 1,
+                        ActionSequence = 12,
+                        IsThrow = true
+                    });
                     break;
                 case 5:
-                    writer.WriteMovementSnapshot(new MovementSnapshot { ServerTick = uint.MaxValue, ServerTime = 100.125, AckSequence = uint.MaxValue, SessionEpoch = 1, Pos = new Vector2(2, -3), MoveTarget = new Vector2(4, -5), MoveSpeed = 6, Alive = true });
+                    writer.WriteMovementSnapshot(new MovementSnapshot
+                    {
+                        ServerTick = uint.MaxValue,
+                        ServerTime = 100.125,
+                        AckSequence = uint.MaxValue,
+                        SessionEpoch = 1,
+                        Pos = new Vector2(2, -3),
+                        MoveTarget = new Vector2(4, -5),
+                        MoveSpeed = 6,
+                        Alive = true,
+                        Facing = Vector2.up,
+                        PendingThrowDirection = Vector2.right,
+                        HasPendingThrow = true,
+                        TurnSpeed = 180,
+                        ActionSequence = 12
+                    });
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
@@ -72,10 +96,10 @@ namespace Game.Tests.EditMode
 
         [TestCase(0, 46)]
         [TestCase(1, 21)]
-        [TestCase(2, 14)]
+        [TestCase(2, 15)]
         [TestCase(3, 62)]
-        [TestCase(4, 21)]
-        [TestCase(5, 42)]
+        [TestCase(4, 26)]
+        [TestCase(5, 68)]
         public void Serialize_ValidPayload_HasDocumentedSizeAndConsumesEntirePacket(int kind, int expectedBytes)
         {
             // Act.
@@ -175,6 +199,23 @@ namespace Game.Tests.EditMode
             Assert.That(value.MoveSpeed, Is.EqualTo(6));
             Assert.That(value.Alive, Is.True);
             Assert.That(value.IsPulled, Is.False);
+            Assert.That(value.Facing, Is.EqualTo(Vector2.up));
+            Assert.That(value.PendingThrowDirection, Is.EqualTo(Vector2.right));
+            Assert.That(value.HasPendingThrow, Is.True);
+            Assert.That(value.TurnSpeed, Is.EqualTo(180));
+            Assert.That(value.ActionSequence, Is.EqualTo(12));
+        }
+
+        [Test]
+        public void ReadMovementFrame_ThrowAction_RetainsOrderingAndKind()
+        {
+            using (var reader = NetworkReaderPool.Get(Payload(4)))
+            {
+                MovementFrame value = reader.ReadMovementFrame();
+                Assert.That(value.ActionSequence, Is.EqualTo(12));
+                Assert.That(value.IsThrow, Is.True);
+                Assert.That(reader.Remaining, Is.Zero);
+            }
         }
 
         [TestCase(0)]

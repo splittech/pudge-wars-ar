@@ -85,7 +85,7 @@ namespace Game.Tests.EditMode
         {
             // Arrange.
             MatchSimulation simulation = Setup.MatchSimulation();
-            simulation.Enqueue(new MoveIntent(1, new float2(-3, 0)));
+            simulation.Enqueue(new MoveIntent(2, new float2(5, 0)));
             simulation.Enqueue(new ThrowHookIntent(1, new float2(1, 0), 0));
 
             // Act.
@@ -94,8 +94,8 @@ namespace Game.Tests.EditMode
             // Assert.
             Assert.That(simulation.GetHook(0).StartTime, Is.EqualTo(100));
             Assert.That(simulation.Time, Is.EqualTo(100 + (double)Setup.TickDeltaTime));
-            Assert.That(simulation.GetHero(0).Pos.x,
-                Is.EqualTo(-4 + Setup.HeroConfig().MoveSpeed * Setup.TickDeltaTime).Within(0.00001));
+            Assert.That(simulation.GetHero(1).Pos.x,
+                Is.EqualTo(4 + Setup.HeroConfig().MoveSpeed * Setup.TickDeltaTime).Within(0.00001));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => simulation.Step(Setup.TickDeltaTime, 99));
         }
 
@@ -281,6 +281,10 @@ namespace Game.Tests.EditMode
             Setup.Advance(simulation, ticks: 30);
             Setup.Advance(simulation, ticks: 100);
 
+            // Movement during the previous flight was rejected; issue a new move after its return.
+            simulation.Enqueue(new MoveIntent(1, new float2(-7f, 1f)));
+            Setup.Advance(simulation, ticks: 30);
+
             // Act.
             simulation.Enqueue(new ThrowHookIntent(1, new float2(1f, 0f), 0));
             simulation.Step(Setup.TickDeltaTime);
@@ -352,7 +356,11 @@ namespace Game.Tests.EditMode
             simulation.Step(Setup.TickDeltaTime);
 
             // Assert.
-            Assert.That(simulation.GetHook(0).TargetId, Is.EqualTo(3));
+            // The remaining tick can finish delivery, so inspect the hit rather than its transient attachment.
+            Assert.That(simulation.Hits.Count, Is.EqualTo(1));
+            Assert.That(simulation.Hits[0].TargetId, Is.EqualTo(3));
+            Assert.That(simulation.GetHero(2).Hp, Is.EqualTo(825));
+            Assert.That(simulation.GetHero(1).Hp, Is.EqualTo(1000));
         }
 
         [Test]

@@ -93,6 +93,8 @@ namespace Game.Core.Match
                 hero.Pos = points[spawnIndex % points.Count];
             }
             hero.MoveTarget = hero.Pos;
+            hero.Facing = default;
+            InitializeFacing(ref hero);
             hero.Hp = _heroConfig.MaxHp;
             hero.Alive = true;
             hero.IsPulled = false;

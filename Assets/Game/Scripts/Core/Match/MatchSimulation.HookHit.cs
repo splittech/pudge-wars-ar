@@ -1,5 +1,6 @@
 using Game.Core.Events;
 using Game.Core.Hook;
+using Unity.Mathematics;
 
 namespace Game.Core.Match
 {
@@ -20,6 +21,8 @@ namespace Game.Core.Match
             ref var victim = ref _heroes[target];
             ref var hook = ref _hooks[owner];
             bool intercepted = victim.IsPulled;
+            victim.HasPendingThrow = false;
+            _heroVelocities[target] = float2.zero;
             bool headshot = intercepted && (IsRoom || victim.Team != _heroes[owner].Team);
             if (intercepted)
             {
@@ -59,6 +62,7 @@ namespace Game.Core.Match
                 {
                     _heroes[passenger].IsPulled = false;
                     _heroes[passenger].MoveTarget = _heroes[passenger].Pos;
+                    _heroVelocities[passenger] = float2.zero;
                 }
                 _hooks[target] = new HookState { OwnerId = victim.Id };
                 DetachHook(owner, time);

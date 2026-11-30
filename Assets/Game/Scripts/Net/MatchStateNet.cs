@@ -209,7 +209,10 @@ namespace Game.Net
                     _placementIds.Clear();
                     foreach (var player in Players)
                     {
-                        _placementIds.Add(player.SessionPlayerId);
+                        if (!player.IsBot)
+                        {
+                            _placementIds.Add(player.SessionPlayerId);
+                        }
                     }
 
                     float timeout = IsRoom ? Math.Max(300, _placementTimeout) : _placementTimeout;
@@ -228,6 +231,10 @@ namespace Game.Net
             {
                 accepted = rules.Rematch(NetworkTime.time, host,
                     _simulation.CountTeam(Team.A), _simulation.CountTeam(Team.B));
+            }
+            else if (action == 6 || action == 7)
+            {
+                accepted = host && _manager.ChangeBots(action == 6);
             }
             else if (action == 5)
             {

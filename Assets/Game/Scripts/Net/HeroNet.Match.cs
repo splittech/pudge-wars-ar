@@ -70,6 +70,26 @@ namespace Game.Net
             }
         }
 
+        public void ChangeBots(bool add)
+        {
+            if (isLocalPlayer)
+            {
+                CmdChangeBots(add);
+            }
+        }
+
+        [Command]
+        private void CmdChangeBots(bool add)
+        {
+            byte action = 7;
+            if (add)
+            {
+                action = 6;
+            }
+
+            ApplyLobby(action);
+        }
+
         [Command] private void CmdSelectTeam(Team team) => ApplyLobby(0, team);
         [Command] private void CmdSetReady(bool ready) => ApplyLobby(1, value: ready);
         [Command] private void CmdStartMatch() => ApplyLobby(2);

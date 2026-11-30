@@ -37,6 +37,7 @@ namespace Game.Net
         public Team Team;
         public bool Ready;
         public bool Connected;
+        public bool IsBot;
     }
 
     public static class NicknamePolicy
@@ -128,6 +129,25 @@ namespace Game.Net
         public IReadOnlyList<PlayerInfo> Players => _players;
         public event Action Changed;
 
+        public SessionPlayer AddBot()
+        {
+            int slot = Array.FindIndex(_slots, value => value == null);
+            if (slot < 0 || _nextId == 0)
+            {
+                return null;
+            }
+
+            uint id = _nextId++;
+            var player = new SessionPlayer(id, "Bot " + id, slot);
+            PlayerInfo info = player.Info;
+            info.IsBot = true;
+            info.Ready = true;
+            player.Info = info;
+            _slots[slot] = player;
+            Publish();
+            return player;
+        }
+
         public bool SetTeam(uint id, Team team)
         {
             if (team != Team.A && team != Team.B)
@@ -188,7 +208,7 @@ namespace Game.Net
                 }
 
                 var info = player.Info;
-                info.Ready = false;
+                info.Ready = info.IsBot;
                 player.Info = info;
             }
             Publish();

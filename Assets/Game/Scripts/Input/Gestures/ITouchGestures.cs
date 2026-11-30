@@ -17,6 +17,11 @@ namespace Game.Input.Gestures
         }
 
         /// <summary>
+        /// UI interaction, drag, multitouch or cancellation invalidates a pending gameplay tap.
+        /// </summary>
+        Observable<Unit> Interrupted { get; }
+
+        /// <summary>
         /// One-finger drag with Began / Moved / Ended / Cancelled phases.
         /// </summary>
         Observable<DragGesture> Drag

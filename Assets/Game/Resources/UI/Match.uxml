@@ -1,4 +1,4 @@
-﻿<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:Style src="Interface.uss" />
   <ui:VisualElement class="screen match-screen" picking-mode="Ignore">
     <ui:VisualElement name="worldBars" class="world-layer" picking-mode="Ignore" />
@@ -13,6 +13,8 @@
         <ui:Button name="selectA" text="Команда A" class="column" />
         <ui:Button name="selectB" text="Команда B" class="column" />
       </ui:VisualElement>
+      <ui:Button name="addBot" text="Добавить бота" />
+      <ui:Button name="removeBot" text="Удалить бота" />
       <ui:Button name="ready" text="Готов" />
       <ui:Button name="start" text="Начать" />
       <ui:Button name="lobbyLeave" text="В меню" class="lobby-leave" />

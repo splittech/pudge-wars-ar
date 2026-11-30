@@ -161,7 +161,7 @@ namespace Game.App
             bool canInput = _placed && tracking && placementAllowed;
             if (!canInput)
             {
-                _router.CancelAim();
+                _router.CancelPendingInput();
             }
 
             _space.InputEnabled = canInput;

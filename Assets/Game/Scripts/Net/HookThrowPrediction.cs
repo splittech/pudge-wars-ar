@@ -10,6 +10,7 @@ namespace Game.Net
         private uint _epoch;
         private HookNetState _state;
         private double _deadline;
+        public bool WaitingForTurn { get; private set; }
 
         public bool IsPending
         {
@@ -24,7 +25,32 @@ namespace Game.Net
             Cancel();
         }
 
-        public void Cancel() => IsPending = false;
+        public void Cancel()
+        {
+            IsPending = false;
+            WaitingForTurn = false;
+        }
+
+        public void WaitForTurn(double timeout)
+        {
+            WaitingForTurn = true;
+            _state.Phase = HookPhase.Idle;
+            _deadline = _state.StartTime + timeout + TimeoutSeconds;
+        }
+
+        public void StartFlight(Vector2 origin, double now)
+        {
+            if (!IsPending || !WaitingForTurn)
+            {
+                return;
+            }
+
+            WaitingForTurn = false;
+            _state.Phase = HookPhase.Extending;
+            _state.Origin = origin;
+            _state.StartTime = now;
+            _deadline = now + TimeoutSeconds;
+        }
 
         public bool TryBegin(Vector2 origin, Vector2 direction, double now, out uint requestId, Vector2 halfBounds = default)
         {

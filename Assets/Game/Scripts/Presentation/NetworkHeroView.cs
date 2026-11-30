@@ -19,11 +19,13 @@ namespace Game.Presentation
         private bool _shownFlash;
         private Vector3 _bodyOrigin;
         private Vector3 _ringOrigin;
+        private FacingIndicator _facingIndicator;
 
         private void Awake()
         {
             _bodyOrigin = _body.transform.localPosition;
             _ringOrigin = _localRing.transform.localPosition;
+            _facingIndicator = FacingIndicator.Create(transform, _body.sharedMaterial);
         }
 
         private void OnEnable()
@@ -48,6 +50,14 @@ namespace Game.Presentation
         private void LateUpdate()
         {
             _body.enabled = _hero.Alive;
+            Vector2 facing = _hero.DisplayFacing;
+            Vector3 relativePosition = _hero.DisplayPosition - transform.localPosition;
+            _facingIndicator.Render(relativePosition, facing, _hero.Alive && _hero.IsArenaVisible);
+            if (facing.sqrMagnitude > 0 && _body.transform != transform)
+            {
+                _body.transform.localRotation = Quaternion.Euler(0, Mathf.Atan2(facing.x, facing.y) * Mathf.Rad2Deg, 0);
+            }
+
             Vector3 delta = _hero.DisplayPosition - transform.localPosition;
             if (_body.transform != transform)
             {

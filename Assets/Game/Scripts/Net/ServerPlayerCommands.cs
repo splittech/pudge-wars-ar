@@ -30,6 +30,8 @@ namespace Game.Net
             public uint PendingAck;
             public uint Ack;
             public int MovementFrames;
+            public uint LastActionSequence;
+            public uint AppliedActionSequence;
         }
 
         private readonly MatchSimulation _simulation;
@@ -47,6 +49,7 @@ namespace Game.Net
             }
         }
         public uint MovementAck(uint id) => _pending.TryGetValue(id, out var pending) ? pending.Ack : 0;
+        public uint ActionAck(uint id) => _pending.TryGetValue(id, out var pending) ? pending.AppliedActionSequence : 0;
 
         public bool TryMovement(uint id, MovementFrame frame, uint epoch, double now, bool owner, out string reason)
         {
@@ -80,6 +83,8 @@ namespace Game.Net
                 pending.LastClientTick = 0;
                 pending.Ack = 0;
                 pending.PendingAck = 0;
+                pending.LastActionSequence = 0;
+                pending.AppliedActionSequence = 0;
             }
             if (++pending.MovementFrames > 60 || frame.Sequence <= pending.LastSequence
                 || (pending.LastSequence != 0 && frame.ClientTick <= pending.LastClientTick))
@@ -90,11 +95,16 @@ namespace Game.Net
             pending.LastSequence = frame.Sequence;
             pending.LastClientTick = frame.ClientTick;
             pending.PendingAck = frame.Sequence;
-            if (frame.HasMoveTarget && hero.Alive && !hero.IsPulled)
+            if (frame.HasMoveTarget && !frame.IsThrow
+                && (frame.ActionSequence == 0 || frame.ActionSequence > pending.LastActionSequence))
             {
-                pending.Move = Geo2D.ClampToRect(new float2(frame.Target.x, frame.Target.y),
-                    MovementBounds(hero));
-                pending.HasMove = true;
+                pending.LastActionSequence = frame.ActionSequence;
+                if (hero.Alive && !hero.IsPulled && !hero.HookActive)
+                {
+                    CancelThrow(id, pending);
+                    pending.Move = Geo2D.ClampToRect(new float2(frame.Target.x, frame.Target.y), MovementBounds(hero));
+                    pending.HasMove = true;
+                }
             }
             return true;
         }
@@ -119,7 +129,14 @@ namespace Game.Net
             return ArenaBounds.ForPosition(_arena, hero.Pos, hero.Radius);
         }
 
-        public bool TryMove(uint id, float2 point, double now, bool ownsHero, out string reason)
+        public bool TryMove(
+            uint id,
+            float2 point,
+            double now,
+            bool ownsHero,
+            out string reason,
+            uint actionSequence = 0,
+            uint epoch = 0)
         {
             if (!Validate(id, point, now, ownsHero, out HeroState hero, out reason))
             {
@@ -127,11 +144,29 @@ namespace Game.Net
             }
 
             Pending pending = GetPending(id, now);
+            if (epoch != 0 && pending.MovementEpoch == 0)
+            {
+                pending.MovementEpoch = epoch;
+            }
+
+            if (actionSequence != 0 && actionSequence <= pending.LastActionSequence)
+            {
+                return Reject("Stale action", out reason);
+            }
+
+            pending.LastActionSequence = actionSequence;
+            if (hero.HookActive)
+            {
+                return Reject("Hook is busy", out reason);
+            }
+
             if (++pending.Moves > 30)
             {
                 return Reject("Move rate exceeded", out reason);
             }
 
+            CancelThrow(id, pending);
+            pending.LastActionSequence = actionSequence;
             pending.Move = Geo2D.ClampToRect(point, MovementBounds(hero));
             pending.HasMove = true;
             return true;
@@ -140,8 +175,15 @@ namespace Game.Net
         public bool TryThrow(uint id, float2 direction, double now, bool ownsHero, out string reason)
             => TryThrow(id, direction, now, ownsHero, 0, 0, out reason);
 
-        public bool TryThrow(uint id, float2 direction, double now, bool ownsHero,
-            uint requestId, uint epoch, out string reason)
+        public bool TryThrow(
+            uint id,
+            float2 direction,
+            double now,
+            bool ownsHero,
+            uint requestId,
+            uint epoch,
+            out string reason,
+            uint actionSequence = 0)
         {
             if (!Validate(id, direction, now, ownsHero, out HeroState hero, out reason))
             {
@@ -155,12 +197,22 @@ namespace Game.Net
             }
 
             Pending pending = GetPending(id, now);
+            if (epoch != 0 && pending.MovementEpoch == 0)
+            {
+                pending.MovementEpoch = epoch;
+            }
+
+            if (actionSequence != 0 && actionSequence <= pending.LastActionSequence)
+            {
+                return Reject("Stale action", out reason);
+            }
+
             if (++pending.Throws > 10)
             {
                 return Reject("Throw rate exceeded", out reason);
             }
 
-            if (pending.HasThrow || pending.Submitted)
+            if (actionSequence == 0 && (pending.HasThrow || pending.Submitted))
             {
                 return Reject("Throw already pending", out reason);
             }
@@ -178,6 +230,9 @@ namespace Game.Net
                 return Reject("Hook cooldown", out reason);
             }
 
+            CancelThrow(id, pending);
+            pending.HasMove = false;
+            pending.LastActionSequence = actionSequence;
             pending.Direction = math.normalize(direction);
             pending.HasThrow = true;
             pending.RequestId = requestId;
@@ -211,12 +266,12 @@ namespace Game.Net
             foreach (var entry in _pending)
             {
                 Pending pending = entry.Value;
+                pending.AppliedActionSequence = pending.LastActionSequence;
                 if (!pending.Submitted)
                 {
                     continue;
                 }
 
-                pending.Submitted = false;
                 bool accepted = false;
                 foreach (var thrown in _simulation.Throws)
                 {
@@ -226,12 +281,31 @@ namespace Game.Net
                     }
                 }
 
+                if (!accepted && _simulation.CanPlay && _simulation.TryGetHero(entry.Key, out HeroState hero)
+                    && hero.Alive && !hero.IsPulled && hero.HasPendingThrow)
+                {
+                    continue;
+                }
+
+                pending.Submitted = false;
+
                 ThrowCompleted?.Invoke(entry.Key, pending.RequestId, pending.SessionEpoch, accepted,
                     accepted ? string.Empty : "Hero state changed before simulation step");
             }
         }
 
         public void Remove(uint id) => _pending.Remove(id);
+
+        private void CancelThrow(uint id, Pending pending)
+        {
+            if (pending.HasThrow || pending.Submitted)
+            {
+                ThrowCompleted?.Invoke(id, pending.RequestId, pending.SessionEpoch, false, "Throw preparation cancelled");
+            }
+
+            pending.HasThrow = false;
+            pending.Submitted = false;
+        }
 
         private bool Validate(uint id, float2 value, double now, bool ownsHero,
             out HeroState hero, out string reason)

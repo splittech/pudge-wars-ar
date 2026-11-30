@@ -46,6 +46,8 @@ namespace Game.Core.Match
             get; private set;
         }
         public int HeroCount => _heroes.Length;
+        public float HeroMoveSpeed => _heroConfig.MoveSpeed;
+        public float HeroTurnSpeed => _heroConfig.TurnSpeed;
         public IReadOnlyList<HookThrown> Throws => _throws;
         public IReadOnlyList<HookHit> Hits => _hits;
         public IReadOnlyList<HookClash> Clashes => _clashes;
@@ -95,6 +97,7 @@ namespace Game.Core.Match
                 var bounds = ArenaBounds.ForTeam(arena, _heroes[i].Team, _heroes[i].Radius);
                 _heroes[i].Pos = Geo2D.ClampToRect(_heroes[i].Pos, bounds);
                 _heroes[i].MoveTarget = _heroes[i].Pos;
+                InitializeFacing(ref _heroes[i]);
                 InitializeHookStats(ref _heroes[i]);
                 _hooks[i].OwnerId = _heroes[i].Id;
             }
@@ -113,6 +116,7 @@ namespace Game.Core.Match
 
             hero.Pos = Geo2D.ClampToRect(hero.Pos, ArenaBounds.ForTeam(_arena, hero.Team, hero.Radius));
             hero.MoveTarget = hero.Pos;
+            InitializeFacing(ref hero);
             InitializeHookStats(ref hero);
             if (Rules != null)
             {
@@ -139,6 +143,7 @@ namespace Game.Core.Match
             if (index >= 0)
             {
                 _heroes[index].MoveTarget = _heroes[index].Pos;
+                _heroes[index].HasPendingThrow = false;
             }
             // Discard queued input from the disconnected controller, preserving other players' order.
             int count = _intents.Count;
@@ -227,13 +232,17 @@ namespace Game.Core.Match
 
                 if (intent.Throw)
                 {
-                    if (HookSimulation.TryThrow(ref _hooks[index], _heroes[index], intent.Value, Time))
+                    if (_hooks[index].Phase == HookPhase.Idle && Time >= _heroes[index].HookCooldownEnd
+                        && math.lengthsq(intent.Value) >= 1e-12f && math.isfinite(math.lengthsq(intent.Value)))
                     {
-                        _throws.Add(new HookThrown(intent.Id, _heroes[index].Pos, _hooks[index].Dir, Time));
+                        _heroes[index].MoveTarget = _heroes[index].Pos;
+                        _heroes[index].PendingThrowDirection = math.normalize(intent.Value);
+                        _heroes[index].HasPendingThrow = true;
                     }
                 }
-                else
+                else if (_hooks[index].Phase == HookPhase.Idle)
                 {
+                    _heroes[index].HasPendingThrow = false;
                     _heroes[index].MoveTarget = Geo2D.ClampToRect(intent.Value,
                         MovementBounds(_heroes[index].Pos, _heroes[index].Radius));
                 }
@@ -241,21 +250,29 @@ namespace Game.Core.Match
             ResolveHeroOverlaps();
             for (int i = 0; i < _heroes.Length; i++)
             {
-                HeroState previous = _heroes[i];
-                HeroMovement.Step(ref _heroes[i], _heroConfig.MoveSpeed,
-                    MovementBounds(_heroes[i].Pos, _heroes[i].Radius), dt);
-                _heroes[i].Pos = HeroCollision.Move(previous, _heroes[i].Pos, _heroes);
-                _heroes[i].Pos = MoveInRoom(previous.Pos, _heroes[i].Pos, _heroes[i].Radius);
-            }
-            Time += dt;
-            for (int i = 0; i < _hooks.Length; i++)
-            {
-                if (_hooks[i].Phase != HookPhase.Extending)
+                ref HeroState hero = ref _heroes[i];
+                hero.HookActive = _hooks[i].Phase != HookPhase.Idle;
+                if (!hero.HasPendingThrow || !hero.Alive || hero.IsPulled || hero.HookActive)
                 {
-                    StepHook(i, dt);
+                    continue;
+                }
+
+                if (_heroConfig.TurnSpeed == 0)
+                {
+                    HeroFacing.Turn(ref hero, hero.PendingThrowDirection, 0, dt);
+                }
+
+                if (HeroFacing.IsAligned(hero.Facing, hero.PendingThrowDirection)
+                    && HookSimulation.TryThrow(ref _hooks[i], hero, hero.PendingThrowDirection, Time))
+                {
+                    hero.HasPendingThrow = false;
+                    hero.HookActive = true;
+                    _throws.Add(new HookThrown(hero.Id, hero.Pos, _hooks[i].Dir, Time));
                 }
             }
 
+            PrepareHeroMotion(dt);
+            Time += dt;
             StepFlyingHooks(dt);
             ApplyTerritoryDamage();
             if (Rules != null)
@@ -264,80 +281,22 @@ namespace Game.Core.Match
             }
 
             ResolveHeroOverlaps();
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                _heroes[i].HookActive = _hooks[i].Phase != HookPhase.Idle;
+                if (!_heroes[i].Alive || _heroes[i].IsPulled)
+                {
+                    _heroes[i].HasPendingThrow = false;
+                }
+            }
         }
 
-        private void StepHook(int index, float dt)
+        private static void InitializeFacing(ref HeroState hero)
         {
-            ref HookState hook = ref _hooks[index];
-            if (hook.Phase == HookPhase.Idle)
-            {
-                return;
-            }
-
-            int pulled = hook.Phase == HookPhase.Pulling ? Find(hook.TargetId) : -1;
-            var config = new HookConfigData(hook.Range, hook.Speed, hook.Radius, hook.Damage, _hookConfig.Cooldown, 0, 0, 0, 0, 4);
-            int previousReturnIndex = hook.ReturnIndex;
-            bool finished = HookSimulation.Return(ref hook, _heroes[index], config, dt);
-            hook.SampleTime = Time;
-            if (pulled >= 0)
-            {
-                float2 desired = hook.Tip;
-                float2 position = _heroes[pulled].Pos;
-                bool blocked = false;
-                for (int waypoint = previousReturnIndex; waypoint > hook.ReturnIndex; waypoint--)
-                {
-                    if (waypoint < 0 || waypoint >= hook.Path.Count)
-                    {
-                        continue;
-                    }
-
-                    float2 corner = hook.Path.Get(waypoint);
-                    position = HeroCollision.Move(_heroes[pulled], corner, _heroes);
-                    position = MoveInRoom(_heroes[pulled].Pos, position, _heroes[pulled].Radius);
-                    _heroes[pulled].Pos = position;
-                    if (math.distancesq(position, corner) > 1e-10f)
-                    {
-                        blocked = true;
-                        hook.ReturnIndex = waypoint;
-                        break;
-                    }
-                }
-
-                if (!blocked)
-                {
-                    position = HeroCollision.Move(_heroes[pulled], desired, _heroes);
-                    position = MoveInRoom(_heroes[pulled].Pos, position, _heroes[pulled].Radius);
-                    blocked = math.distancesq(position, desired) > 1e-10f;
-                }
-
-                _heroes[pulled].Pos = position;
-                hook.Tip = position;
-                if (blocked || finished)
-                {
-                    _heroes[pulled].IsPulled = false;
-                    _heroes[pulled].MoveTarget = position;
-                    hook.Origin = position;
-                    hook.Length = 0;
-                    hook.StartTime = Time;
-                    hook.TargetId = 0;
-                    HookSimulation.Turn(ref hook, HookPhase.Retracting, Time);
-                    return;
-                }
-            }
-            if (!finished)
-            {
-                return;
-            }
-
-            if (pulled >= 0)
-            {
-                _heroes[pulled].IsPulled = false;
-                _heroes[pulled].MoveTarget = _heroes[pulled].Pos;
-            }
-            hook.Phase = HookPhase.Idle;
-            hook.TargetId = 0;
-            hook.Length = 0;
-            _heroes[index].HookCooldownEnd = Time + _hookConfig.Cooldown;
+            float2 initial = hero.Team == Team.A ? new float2(1, 0) : new float2(-1, 0);
+            hero.Facing = math.normalizesafe(hero.Facing, initial);
+            hero.HasPendingThrow = false;
+            hero.HookActive = false;
         }
 
         private int Find(uint id)

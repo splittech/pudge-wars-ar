@@ -32,7 +32,7 @@ namespace Game.Tests.EditMode
             SetAnchorTracking(TrackingState.Tracking);
             SetSessionState(ARSessionState.SessionTracking);
 
-            var config = new InputConfigData(0.3f, 10f, 1.5f, 4f, 0.02f, 0.08f);
+            var config = new InputConfigData(0.3f, 10f, 0.25f, 32f, 0.02f, 0.08f);
             _provider = new ARArenaAnchorProvider(
                 null,
                 null,

@@ -21,6 +21,9 @@ namespace Game.Net
         [SyncVar(hook = nameof(OnHpChanged))] private int _hp;
         [SyncVar] private bool _alive;
         [SyncVar] private bool _isPulled;
+        [SyncVar] private Vector2 _facing;
+        private uint _nextActionSequence;
+        private float _turnSpeed;
         [SyncVar] private double _hookCooldownEnd;
         [SyncVar] private HookNetState _hookState;
         [SyncVar(hook = nameof(OnSessionEpochChanged))] private uint _sessionEpoch;
@@ -52,6 +55,8 @@ namespace Game.Net
         private uint _lastMovementEpoch;
         private bool _lastMovementAlive;
         private bool _lastMovementPulled;
+        private bool _lastMovementHookActive;
+        private bool _lastMovementPendingThrow;
         private HeroState _movementServerState;
         private Vector2 _movementVisualOffset;
         private float _movementOffsetRemaining;
@@ -93,6 +98,7 @@ namespace Game.Net
         public int MovementPackets => _sentMovementPackets;
         public int MovementSnapshots => _receivedMovementSnapshots;
         public bool HasPredictedMovement => isLocalPlayer && !isServer && _movement.Ready;
+        public Vector2 DisplayFacing => HasPredictedMovement && _predictionEnabled ? _movement.Facing : _facing;
         public Vector3 DisplayPosition
         {
             get
@@ -125,6 +131,7 @@ namespace Game.Net
         {
             var data = config.ToData();
             _moveSpeed = data.MoveSpeed;
+            _turnSpeed = data.TurnSpeed;
             _heroRadius = data.Radius;
         }
 
@@ -137,6 +144,7 @@ namespace Game.Net
             _nextMovementSend = 0;
             _movementClock.Reset();
             _inputLatency.Reset();
+            _nextActionSequence = 0;
         }
 
         private void Update()
@@ -221,6 +229,12 @@ namespace Game.Net
             {
                 SendMovement();
             }
+
+            if (_prediction.WaitingForTurn && _movement.HookActive)
+            {
+                Vector3 position = DisplayPosition;
+                _prediction.StartFlight(new Vector2(position.x, position.z), NetworkTime.time);
+            }
         }
 
         private void SendMovement()
@@ -243,6 +257,11 @@ namespace Game.Net
 
             for (int i = 0; i < batch.Count; i++)
             {
+                if (batch.Get(i).HasMoveTarget && batch.Get(i).ActionSequence == 0)
+                {
+                    continue;
+                }
+
                 _serverCommands.TryMovement(_sessionPlayerId, batch.Get(i), _sessionEpoch, NetworkTime.time, true, out _);
             }
         }
@@ -269,7 +288,9 @@ namespace Game.Net
                 return;
             }
 
-            bool forced = _lastMovementEpoch != _sessionEpoch || _lastMovementAlive != state.Alive || _lastMovementPulled != state.IsPulled;
+            bool forced = _lastMovementEpoch != _sessionEpoch || _lastMovementAlive != state.Alive
+                || _lastMovementPulled != state.IsPulled || _lastMovementHookActive != state.HookActive
+                || _lastMovementPendingThrow != state.HasPendingThrow;
             if (!forced && time < _nextMovementSnapshot)
             {
                 return;
@@ -278,6 +299,8 @@ namespace Game.Net
             _lastMovementEpoch = _sessionEpoch;
             _lastMovementAlive = state.Alive;
             _lastMovementPulled = state.IsPulled;
+            _lastMovementHookActive = state.HookActive;
+            _lastMovementPendingThrow = state.HasPendingThrow;
             double interval = 1.0 / Mathf.Clamp(_movementSnapshotRate, 10, 30);
             _nextMovementSnapshot = forced || _nextMovementSnapshot == 0 ? time + interval
                 : Math.Max(_nextMovementSnapshot + interval, time - interval);
@@ -291,7 +314,13 @@ namespace Game.Net
                 MoveTarget = new Vector2(state.MoveTarget.x, state.MoveTarget.y),
                 MoveSpeed = _moveSpeed,
                 Alive = state.Alive,
-                IsPulled = state.IsPulled
+                IsPulled = state.IsPulled,
+                Facing = new Vector2(state.Facing.x, state.Facing.y),
+                PendingThrowDirection = new Vector2(state.PendingThrowDirection.x, state.PendingThrowDirection.y),
+                HasPendingThrow = state.HasPendingThrow,
+                HookActive = state.HookActive,
+                TurnSpeed = _serverCommands.Simulation.HeroTurnSpeed,
+                ActionSequence = _serverCommands.ActionAck(_sessionPlayerId)
             });
         }
 
@@ -311,6 +340,8 @@ namespace Game.Net
                 return;
             }
 
+            _turnSpeed = snapshot.TurnSpeed;
+
             if (_movement.Resyncs != resyncs)
             {
                 _movementBatch = default;
@@ -319,7 +350,8 @@ namespace Game.Net
             _receivedMovementSnapshots++;
             Vector2 correction = previous - _movement.Position;
             bool smooth = _predictionEnabled && wasMoving == _movement.CanMove
-                && snapshot.Alive && !snapshot.IsPulled && correction.magnitude <= 1 && _movement.Error <= 1;
+                && snapshot.Alive && !snapshot.IsPulled && !snapshot.HookActive
+                && correction.magnitude <= 1 && _movement.Error <= 1;
             _movementVisualOffset = smooth ? correction : Vector2.zero;
             _movementOffsetRemaining = smooth ? 0.1f : 0;
         }
@@ -380,16 +412,39 @@ namespace Game.Net
 
         public void MoveTo(float2 point)
         {
-            if (isLocalPlayer && NetworkClient.ready && CanAct)
+            if (isLocalPlayer && NetworkClient.ready && CanAct && _alive && !_isPulled
+                && _hookState.Phase == Game.Core.Hook.HookPhase.Idle && _nextActionSequence != uint.MaxValue)
             {
                 Vector2 previousTarget = _movement.Target;
-                if (_movement.Move(new Vector2(point.x, point.y)))
+                uint sequence = ++_nextActionSequence;
+                var value = new Vector2(point.x, point.y);
+                if (_movement.Move(value, sequence))
                 {
+                    _prediction.Cancel();
+                    CmdMoveTo(value, sequence, _sessionEpoch);
                     Vector3 visible = DisplayPosition;
                     _inputLatency.Begin(new Vector2(visible.x, visible.z), previousTarget, _movement.Target,
                         _alive && !_isPulled, _movementOffsetRemaining <= 0, NetworkTime.time);
                 }
             }
+        }
+
+        [Command]
+        private void CmdMoveTo(Vector2 point, uint sequence, uint epoch)
+        {
+            if (sequence == 0 || epoch != _sessionEpoch || !OwnsHero(connectionToClient))
+            {
+                return;
+            }
+
+            _serverCommands.TryMove(
+                _sessionPlayerId,
+                new float2(point.x, point.y),
+                NetworkTime.time,
+                true,
+                out _,
+                sequence,
+                epoch);
         }
 
         public void ThrowHook(float2 direction)
@@ -403,13 +458,25 @@ namespace Game.Net
 
             Vector3 origin = DisplayPosition;
             Vector2 value = new(direction.x, direction.y);
+            if (!_movement.CanMove || _nextActionSequence == uint.MaxValue || !SessionSerialization.Finite(value)
+                || value.sqrMagnitude < 1e-12f || !float.IsFinite(value.sqrMagnitude))
+            {
+                return;
+            }
+
+            _prediction.Cancel();
             if (_prediction.TryBegin(new Vector2(origin.x, origin.z), value, NetworkTime.time, out uint requestId, new Vector2(_arena.Size.x * 0.5f - _status.Radius, _arena.Size.y * 0.5f - _status.Radius)))
             {
-                CmdThrowHook(value, requestId, _sessionEpoch);
+                uint sequence = ++_nextActionSequence;
+                _movement.PrepareThrow(value, sequence);
+                double turnDuration = _turnSpeed > 0 ? 180.0 / _turnSpeed + 1.0 / 30 : 0;
+                _prediction.WaitForTurn(turnDuration);
+                CmdThrowHook(value, requestId, _sessionEpoch, sequence);
             }
         }
 
-        public bool IsHookPredicted => isLocalPlayer && _prediction.IsPending && MatchStateNet.Active?.IsRoom != true;
+        public bool IsHookPredicted => isLocalPlayer && _prediction.IsPending && !_prediction.WaitingForTurn
+            && MatchStateNet.Active?.IsRoom != true;
 
         public HookNetState DisplayHookState
         {
@@ -454,10 +521,14 @@ namespace Game.Net
         }
 
         [Command(requiresAuthority = false)]
-        private void CmdThrowHook(Vector2 direction, uint requestId, uint epoch,
+        private void CmdThrowHook(
+            Vector2 direction,
+            uint requestId,
+            uint epoch,
+            uint actionSequence,
             NetworkConnectionToClient sender = null)
         {
-            if (!OwnsHero(sender))
+            if (!OwnsHero(sender) || actionSequence == 0)
             {
                 LogRejected("Throw", "Sender does not own hero");
                 return;
@@ -469,7 +540,7 @@ namespace Game.Net
                 return;
             }
             if (!_serverCommands.TryThrow(_sessionPlayerId, new float2(direction.x, direction.y),
-                NetworkTime.time, true, requestId, epoch, out reason))
+                NetworkTime.time, true, requestId, epoch, out reason, actionSequence))
             {
                 LogRejected("Throw", reason);
                 TargetActionResult(sender, ActionKind.Throw, requestId, epoch, false, reason);
@@ -487,6 +558,12 @@ namespace Game.Net
 
             if (kind == ActionKind.Throw)
             {
+                if (!accepted && _prediction.IsPending && _prediction.RequestId == requestId)
+                {
+                    _movement.CancelThrow();
+                    CmdRequestMovementSnapshot();
+                }
+
                 _prediction.ApplyResult(requestId, epoch, accepted);
             }
 
@@ -605,6 +682,7 @@ namespace Game.Net
             _health.Value = state.Hp;
             _alive = state.Alive;
             _isPulled = state.IsPulled;
+            _facing = new Vector2(state.Facing.x, state.Facing.y);
             _hookCooldownEnd = state.HookCooldownEnd;
         }
 

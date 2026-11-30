@@ -12,6 +12,10 @@ namespace Game.Core.Configs
         [BoxGroup("Hero")]
         [SerializeField] private float _moveSpeed = 3.2f;
 
+        [BoxGroup("Hero"), Min(0)]
+        [Tooltip("Turn speed in degrees per second. Zero turns instantly.")]
+        [SerializeField] private float _turnSpeed = 360f;
+
         [BoxGroup("Hero")]
         [SerializeField] private float _radius = 0.5f;
 
@@ -27,8 +31,15 @@ namespace Game.Core.Configs
 
         public HeroConfigData ToData()
         {
-            return new HeroConfigData(_maxHp, _moveSpeed, _radius, _respawnTime,
-                _enemyTerritoryGracePeriod, _enemyTerritoryDamageInterval, _enemyTerritoryDamage);
+            return new HeroConfigData(
+                _maxHp,
+                _moveSpeed,
+                _radius,
+                _respawnTime,
+                _enemyTerritoryGracePeriod,
+                _enemyTerritoryDamageInterval,
+                _enemyTerritoryDamage,
+                _turnSpeed);
         }
     }
 }

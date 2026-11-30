@@ -9,6 +9,10 @@ namespace Game.Core.Hero
         public Team Team;
         public float2 Pos;
         public float2 MoveTarget;
+        public float2 Facing;
+        public float2 PendingThrowDirection;
+        public bool HasPendingThrow;
+        public bool HookActive;
         public float Radius;
         public int Hp;
         public bool Alive;

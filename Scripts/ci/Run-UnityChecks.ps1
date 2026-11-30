@@ -1,0 +1,46 @@
+param(
+    [switch]$SkipRestore,
+    [switch]$TestsOnly
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$projectPath = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$artifactPath = Join-Path $projectPath 'Artifacts'
+New-Item -ItemType Directory -Path $artifactPath -Force | Out-Null
+Push-Location $projectPath
+try {
+    if (-not $SkipRestore) {
+        dotnet tool restore
+        if ($LASTEXITCODE -ne 0) { throw 'NuGetForUnity CLI restore failed.' }
+        $previousRollForward = $env:DOTNET_ROLL_FORWARD
+        try {
+            $env:DOTNET_ROLL_FORWARD = 'Major'
+            dotnet nugetforunity restore .
+            if ($LASTEXITCODE -ne 0) { throw 'Unity NuGet package restore failed.' }
+        }
+        finally {
+            $env:DOTNET_ROLL_FORWARD = $previousRollForward
+        }
+    }
+
+    $testReport = Join-Path $artifactPath 'editmode.xml'
+    Remove-Item -LiteralPath $testReport -Force -ErrorAction SilentlyContinue
+    unity test $projectPath --mode EditMode --output $testReport --timeout 600 -- -nographics 2>&1 |
+        Tee-Object -FilePath (Join-Path $artifactPath 'EditMode.log')
+    if ($LASTEXITCODE -ne 0) { throw 'Unity EditMode tests failed.' }
+    if (-not (Test-Path -LiteralPath $testReport)) { throw 'Unity produced no test report.' }
+    [xml]$report = Get-Content -LiteralPath $testReport
+    $run = $report.'test-run'
+    if ($run.result -ne 'Passed' -or [int]$run.total -le 0 -or [int]$run.failed -ne 0) {
+        throw 'The NUnit report must contain a nonempty, successful test run.'
+    }
+
+    if (-not $TestsOnly) {
+        unity build $projectPath --target Android --execute-method Game.Editor.CiBuild.BuildAndroid --output Builds/Android/pudge-wars-ar.apk --log-file (Join-Path $artifactPath 'Android.log') --no-tail
+        if ($LASTEXITCODE -ne 0) { throw 'Unity Android build failed.' }
+    }
+}
+finally {
+    Pop-Location
+}

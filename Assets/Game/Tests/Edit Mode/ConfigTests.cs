@@ -95,13 +95,13 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void ProtocolVersion_RoomMode_IsFourteen()
+        public void ProtocolVersion_HeroTurning_IsSixteen()
         {
             // Act.
             int version = NetworkProtocol.ProtocolVersion;
 
             // Assert.
-            Assert.That(version, Is.EqualTo(14));
+            Assert.That(version, Is.EqualTo(16));
         }
 
         [Test]
@@ -141,4 +141,3 @@ namespace Game.Tests.EditMode
         }
     }
 }
-

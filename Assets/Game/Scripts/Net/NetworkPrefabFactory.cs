@@ -26,6 +26,7 @@ namespace Game.Net
         private readonly Dictionary<uint, GameObject> _prefabsById = new();
         private readonly HeroNet[] _players = new HeroNet[4];
         private MatchStateNet _matchState;
+        private readonly ServerBotController _bots;
         private bool _initialized;
         private bool _disposed;
 
@@ -44,6 +45,7 @@ namespace Game.Net
             _arena = arena.ToData();
             _heroConfig = heroConfig.ToData();
             _commands = commands;
+            _bots = new ServerBotController(simulation, commands);
         }
 
         public void Initialize()
@@ -140,6 +142,79 @@ namespace Game.Net
             {
                 _matchState.Players.Add(player);
             }
+        }
+
+
+        internal bool ChangeBots(bool add)
+        {
+            RequireServer();
+            if (!_simulation.IsRoom || _simulation.Rules.Phase != MatchPhase.Lobby)
+            {
+                return false;
+            }
+
+            if (!add)
+            {
+                foreach (PlayerInfo info in _manager.Roster.Players)
+                {
+                    if (info.IsBot)
+                    {
+                        RemovePlayer(info.SessionPlayerId);
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            SessionPlayer admission = _manager.Roster.AddBot();
+            if (admission == null)
+            {
+                return false;
+            }
+
+            uint id = admission.Info.SessionPlayerId;
+            GameObject instance = null;
+            try
+            {
+                instance = Create(_catalog.Hero.gameObject);
+                var hero = instance.GetComponent<HeroNet>();
+                hero.InitializePlayer(id, admission.Slot);
+                _simulation.AddHero(new HeroState
+                {
+                    Id = id,
+                    Team = admission.Info.Team,
+                    Pos = _arena.TeamASpawnPoints[0],
+                    Radius = _heroConfig.Radius,
+                    Hp = _heroConfig.MaxHp,
+                    Alive = true
+                });
+                _sink.Register(hero);
+                _simulation.TryGetHero(id, out HeroState state);
+                hero.ApplyServerState(state);
+                NetworkServer.Spawn(instance);
+                _players[admission.Slot] = hero;
+                _manager.Roster.MarkSpawned(admission);
+                _bots.Register(id);
+                return true;
+            }
+            catch
+            {
+                _manager.Roster.Remove(id);
+                _simulation.RemoveHero(id);
+                _sink.Unregister(id);
+                if (instance != null)
+                {
+                    NetworkServer.Destroy(instance);
+                }
+
+                throw;
+            }
+        }
+
+        internal void StepBots(double now)
+        {
+            _bots.Step(now);
         }
 
         public HeroNet SpawnPlayer(NetworkConnectionToClient connection)
@@ -295,6 +370,7 @@ namespace Game.Net
 
         internal void RemovePlayer(uint id)
         {
+            _bots.Unregister(id);
             _reconnect.Remove(id);
             _manager.Roster.Remove(id);
             _commands.Remove(id);

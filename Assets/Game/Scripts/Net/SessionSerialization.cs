@@ -86,6 +86,7 @@ namespace Game.Net
             writer.WriteByte((byte)value.Team);
             writer.WriteBool(value.Ready);
             writer.WriteBool(value.Connected);
+            writer.WriteBool(value.IsBot);
         }
 
         public static PlayerInfo ReadPlayerInfo(this NetworkReader reader)
@@ -96,7 +97,8 @@ namespace Game.Net
                 Nickname = ReadText(reader, 64),
                 Team = (Team)reader.ReadByte(),
                 Ready = ReadFlag(reader),
-                Connected = ReadFlag(reader)
+                Connected = ReadFlag(reader),
+                IsBot = ReadFlag(reader)
             };
             Validate(value);
             return value;
@@ -111,6 +113,8 @@ namespace Game.Net
             if (value.HasMoveTarget)
             {
                 writer.WriteVector2(value.Target);
+                writer.WriteUInt(value.ActionSequence);
+                writer.WriteBool(value.IsThrow);
             }
 
             writer.WriteUInt(value.SessionEpoch);
@@ -127,6 +131,8 @@ namespace Game.Net
             if (value.HasMoveTarget)
             {
                 value.Target = reader.ReadVector2();
+                value.ActionSequence = reader.ReadUInt();
+                value.IsThrow = ReadFlag(reader);
             }
 
             value.SessionEpoch = reader.ReadUInt();
@@ -146,6 +152,12 @@ namespace Game.Net
             writer.WriteFloat(value.MoveSpeed);
             writer.WriteBool(value.Alive);
             writer.WriteBool(value.IsPulled);
+            writer.WriteVector2(value.Facing);
+            writer.WriteVector2(value.PendingThrowDirection);
+            writer.WriteBool(value.HasPendingThrow);
+            writer.WriteBool(value.HookActive);
+            writer.WriteFloat(value.TurnSpeed);
+            writer.WriteUInt(value.ActionSequence);
         }
 
         public static MovementSnapshot ReadMovementSnapshot(this NetworkReader reader)
@@ -160,7 +172,13 @@ namespace Game.Net
                 MoveTarget = reader.ReadVector2(),
                 MoveSpeed = reader.ReadFloat(),
                 Alive = ReadFlag(reader),
-                IsPulled = ReadFlag(reader)
+                IsPulled = ReadFlag(reader),
+                Facing = reader.ReadVector2(),
+                PendingThrowDirection = reader.ReadVector2(),
+                HasPendingThrow = ReadFlag(reader),
+                HookActive = ReadFlag(reader),
+                TurnSpeed = reader.ReadFloat(),
+                ActionSequence = reader.ReadUInt()
             };
             Validate(value);
             return value;
@@ -252,6 +270,10 @@ namespace Game.Net
 
         private static void Validate(MovementSnapshot value) => Require(value.SessionEpoch != 0
             && TimeValid(value.ServerTime) && Finite(value.Pos) && Finite(value.MoveTarget)
-            && float.IsFinite(value.MoveSpeed) && value.MoveSpeed >= 0);
+            && float.IsFinite(value.MoveSpeed) && value.MoveSpeed >= 0
+            && Finite(value.Facing) && Finite(value.PendingThrowDirection)
+            && float.IsFinite(value.TurnSpeed) && value.TurnSpeed >= 0
+            && (value.Facing == Vector2.zero || Mathf.Abs(value.Facing.sqrMagnitude - 1) < 0.001f)
+            && (!value.HasPendingThrow || Mathf.Abs(value.PendingThrowDirection.sqrMagnitude - 1) < 0.001f));
     }
 }

@@ -48,6 +48,10 @@ namespace Game.UI
             Button("selectA", model.SelectTeamA);
             Button("selectB", model.SelectTeamB);
             Button("ready", model.ToggleReady);
+            Visible("addBot", model.BotControlsVisible);
+            Visible("removeBot", model.BotControlsVisible);
+            Button("addBot", model.AddBot);
+            Button("removeBot", model.RemoveBot);
             Button("start", model.StartMatch);
             Button("rematch", model.Rematch);
             Button("returnToLobby", model.ReturnToLobby);

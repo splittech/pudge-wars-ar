@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.Configs.InputConfig
   _tapMaxTime: 0.3
   _dragThreshold: 10
-  _heroGrabRadius: 1.5
-  _aimAssistAngle: 4
+  _doubleTapMaxInterval: 0.25
+  _doubleTapDistance: 32
   _arenaScaleMin: 0.02
   _arenaScaleMax: 0.08

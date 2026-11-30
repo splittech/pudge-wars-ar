@@ -1,142 +1,249 @@
-using System;
+﻿using System;
 using Game.Core.Commands;
 using Game.Core.Configs;
 using Game.Input.Gestures;
 using R3;
 using Unity.Mathematics;
 using UnityEngine;
+using VContainer;
 using VContainer.Unity;
 
 namespace Game.Input.Routing
 {
     /// <summary>
-    /// Turns gestures into player intents: tap moves the hero (FR-IN-01), a drag started near the own hero
-    /// aims the hook and throws it on release (FR-IN-02), returning the finger to the hero cancels the throw (FR-IN-03).
+    /// Single taps and drags move the hero; a double tap prepares a hook toward its second point.
     /// </summary>
-    public sealed class InputRouter : IStartable, IDisposable
+    public sealed class InputRouter : IStartable, ITickable, IDisposable
     {
+        private const double DragCommandInterval = 1.0 / 20;
+
         private readonly ITouchGestures _gestures;
         private readonly IArenaSpace _arenaSpace;
         private readonly ILocalHero _localHero;
         private readonly IPlayerCommands _commands;
-        private readonly float _heroGrabRadius;
-
-        private readonly ReactiveProperty<AimState> _aim = new(AimState.Inactive);
-
+        private readonly Func<double> _now;
+        private readonly float _doubleTapMaxInterval;
+        private readonly float _doubleTapDistanceSquared;
         private IDisposable _subscriptions;
+        private bool _hasPendingTap;
+        private bool _disposed;
+        private Vector2 _pendingScreenPoint;
+        private float2 _pendingArenaPoint;
+        private double _pendingTime;
+        private bool _isDragging;
+        private bool _hasDragTarget;
+        private Vector2 _dragScreenPoint;
+        private float2 _lastDragTarget;
+        private double _nextDragCommandTime;
 
-        public ReadOnlyReactiveProperty<AimState> Aim => _aim;
-        public void CancelAim() => _aim.Value = AimState.Inactive;
-
+        [Inject]
         public InputRouter(
             ITouchGestures gestures,
             IArenaSpace arenaSpace,
             ILocalHero localHero,
             IPlayerCommands commands,
             InputConfig config)
+            : this(
+                gestures,
+                arenaSpace,
+                localHero,
+                commands,
+                config,
+                () => Time.unscaledTimeAsDouble)
+        {
+        }
+
+        public InputRouter(
+            ITouchGestures gestures,
+            IArenaSpace arenaSpace,
+            ILocalHero localHero,
+            IPlayerCommands commands,
+            InputConfig config,
+            Func<double> now)
         {
             _gestures = gestures;
             _arenaSpace = arenaSpace;
             _localHero = localHero;
             _commands = commands;
-            _heroGrabRadius = config.ToData().HeroGrabRadius;
+            _now = now ?? throw new ArgumentNullException(nameof(now));
+            InputConfigData data = config.ToData();
+            _doubleTapMaxInterval = data.DoubleTapMaxInterval;
+            float dpi = Screen.dpi > 0 ? Screen.dpi : 160;
+            float distance = data.DoubleTapDistance * dpi / 160;
+            _doubleTapDistanceSquared = distance * distance;
         }
 
         public void Start()
         {
             _subscriptions = Disposable.Combine(
                 _gestures.Tap.Subscribe(OnTap),
-                _gestures.Drag.Subscribe(OnDrag));
+                _gestures.Interrupted.Subscribe(_ => CancelPendingInput()),
+                _gestures.Drag.Subscribe(OnDrag),
+                _gestures.PinchTwist.Subscribe(_ => CancelPendingInput()));
+        }
+
+        public void Tick()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (_isDragging)
+            {
+                UpdateDragTarget(false);
+                return;
+            }
+
+            if (!_hasPendingTap)
+            {
+                return;
+            }
+
+            if (!_localHero.TryGetPosition(out _) || !_arenaSpace.TryScreenToArena(_pendingScreenPoint, out _))
+            {
+                CancelPendingInput();
+                return;
+            }
+
+            if (_now() - _pendingTime > _doubleTapMaxInterval)
+            {
+                CommitMove();
+            }
+        }
+
+        public void CancelPendingInput()
+        {
+            _hasPendingTap = false;
+            _isDragging = false;
         }
 
         public void Dispose()
         {
+            _disposed = true;
+            CancelPendingInput();
             _subscriptions?.Dispose();
-            _aim.Dispose();
         }
 
         private void OnTap(Vector2 screenPoint)
         {
-            if (_arenaSpace.TryScreenToArena(screenPoint, out float2 arenaPoint))
+            if (_disposed || !_localHero.TryGetPosition(out float2 heroPosition)
+                || !_arenaSpace.TryScreenToArena(screenPoint, out float2 arenaPoint)
+                || !math.all(math.isfinite(arenaPoint)))
             {
-                _commands.MoveTo(arenaPoint);
+                CancelPendingInput();
+                return;
             }
+
+            double now = _now();
+            if (_hasPendingTap)
+            {
+                bool withinTime = now - _pendingTime <= _doubleTapMaxInterval;
+                bool nearby = (screenPoint - _pendingScreenPoint).sqrMagnitude <= _doubleTapDistanceSquared;
+                if (withinTime && nearby)
+                {
+                    CancelPendingInput();
+                    float2 direction = arenaPoint - heroPosition;
+                    if (math.all(math.isfinite(direction)) && math.lengthsq(direction) > 1e-12f)
+                    {
+                        _commands.ThrowHook(math.normalize(direction));
+                    }
+
+                    return;
+                }
+
+                CommitMove();
+            }
+
+            _hasPendingTap = true;
+            _pendingScreenPoint = screenPoint;
+            _pendingArenaPoint = arenaPoint;
+            _pendingTime = now;
         }
 
         private void OnDrag(DragGesture drag)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _hasPendingTap = false;
             switch (drag.Phase)
             {
                 case DragPhase.Began:
-                    if (CanStartAim(drag.StartPosition))
+                    CancelPendingInput();
+                    if (!_localHero.TryGetPosition(out _)
+                        || !_arenaSpace.TryScreenToArena(drag.Position, out float2 point)
+                        || !math.all(math.isfinite(point)))
                     {
-                        UpdateAim(drag.Position);
+                        return;
                     }
 
+                    _isDragging = true;
+                    _hasDragTarget = false;
+                    _dragScreenPoint = drag.Position;
+                    UpdateDragTarget(true);
                     break;
-
                 case DragPhase.Moved:
-                    if (_aim.Value.IsActive)
+                    if (_isDragging)
                     {
-                        UpdateAim(drag.Position);
+                        _dragScreenPoint = drag.Position;
+                        UpdateDragTarget(false);
                     }
 
                     break;
-
                 case DragPhase.Ended:
-                    if (_aim.Value.IsActive)
+                    if (_isDragging)
                     {
-                        ReleaseAim(drag.Position);
+                        _dragScreenPoint = drag.Position;
+                        UpdateDragTarget(true);
                     }
 
+                    _isDragging = false;
                     break;
-
                 case DragPhase.Cancelled:
-                    _aim.Value = AimState.Inactive;
+                    CancelPendingInput();
                     break;
             }
         }
 
-        private bool CanStartAim(Vector2 screenPoint)
+        private void UpdateDragTarget(bool force)
         {
-            return _localHero.TryGetPosition(out float2 heroPosition)
-                && _arenaSpace.TryScreenToArena(screenPoint, out float2 arenaPoint)
-                && math.distancesq(arenaPoint, heroPosition) <= _heroGrabRadius * _heroGrabRadius;
-        }
-
-        private void ReleaseAim(Vector2 screenPoint)
-        {
-            UpdateAim(screenPoint);
-
-            AimState aim = _aim.Value;
-            _aim.Value = AimState.Inactive;
-
-            if (aim.IsActive && !aim.IsInCancelZone)
+            if (!_localHero.TryGetPosition(out _))
             {
-                _commands.ThrowHook(aim.Direction);
-            }
-        }
-
-        private void UpdateAim(Vector2 screenPoint)
-        {
-            // The hero keeps moving while aiming, so the origin is re-read on every gesture event.
-            if (!_localHero.TryGetPosition(out float2 heroPosition))
-            {
-                _aim.Value = AimState.Inactive;
+                CancelPendingInput();
                 return;
             }
 
-            // Keep the last valid direction if the finger leaves the arena plane.
-            if (!_arenaSpace.TryScreenToArena(screenPoint, out float2 arenaPoint))
+            double now = _now();
+            if (!force && now < _nextDragCommandTime)
             {
                 return;
             }
 
-            float2 offset = arenaPoint - heroPosition;
-            bool isInCancelZone = math.lengthsq(offset) <= _heroGrabRadius * _heroGrabRadius;
-            float2 direction = isInCancelZone ? float2.zero : math.normalize(offset);
+            if (!_arenaSpace.TryScreenToArena(_dragScreenPoint, out float2 point)
+                || !math.all(math.isfinite(point)))
+            {
+                return;
+            }
 
-            _aim.Value = new AimState(heroPosition, direction, isInCancelZone);
+            if (_hasDragTarget && math.distancesq(point, _lastDragTarget) <= 1e-8f)
+            {
+                return;
+            }
+
+            // Coalesce frame-rate input below the server's move rate limit; never queue old points.
+            _commands.MoveTo(point);
+            _lastDragTarget = point;
+            _hasDragTarget = true;
+            _nextDragCommandTime = now + DragCommandInterval;
+        }
+
+        private void CommitMove()
+        {
+            _hasPendingTap = false;
+            _commands.MoveTo(_pendingArenaPoint);
         }
     }
 }

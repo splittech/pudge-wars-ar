@@ -14,13 +14,13 @@ namespace Game.Core.Configs
         [Tooltip("Finger movement in dp (pixels at 160 dpi) after which a touch becomes a drag.")]
         [SerializeField] private float _dragThreshold = 10f;
 
-        [BoxGroup("Aiming")]
-        [Tooltip("A drag starting within this distance from the own hero aims the hook, in arena units (FR-IN-02).")]
-        [SerializeField] private float _heroGrabRadius = 1.5f;
+        [BoxGroup("Gestures"), Min(0.01f)]
+        [Tooltip("Maximum interval between tap releases for a hook double tap, in seconds.")]
+        [SerializeField] private float _doubleTapMaxInterval = 0.25f;
 
-        [BoxGroup("Aiming")]
-        [Tooltip("Aim assist cone half-angle in degrees (FR-IN-05).")]
-        [SerializeField] private float _aimAssistAngle = 4f;
+        [BoxGroup("Gestures"), Min(0.1f)]
+        [Tooltip("Maximum distance between double tap positions in dp (pixels at 160 dpi).")]
+        [SerializeField] private float _doubleTapDistance = 32f;
 
         [BoxGroup("Arena Scale")]
         [Tooltip("Minimum ArenaRoot scale, meters per arena unit.")]
@@ -33,7 +33,12 @@ namespace Game.Core.Configs
         public InputConfigData ToData()
         {
             return new InputConfigData(
-                _tapMaxTime, _dragThreshold, _heroGrabRadius, _aimAssistAngle, _arenaScaleMin, _arenaScaleMax);
+                _tapMaxTime,
+                _dragThreshold,
+                _doubleTapMaxInterval,
+                _doubleTapDistance,
+                _arenaScaleMin,
+                _arenaScaleMax);
         }
     }
 }

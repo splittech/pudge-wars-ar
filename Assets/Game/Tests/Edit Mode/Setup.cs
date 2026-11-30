@@ -99,18 +99,24 @@ namespace Game.Tests.EditMode
         public static InputRouter InputRouter(
             out Subject<Vector2> onTap,
             out Subject<DragGesture> onDrag,
+            out Subject<Unit> onInterrupted,
+            out Subject<PinchTwistGesture> onPinch,
             out IArenaSpace arenaSpace,
             out ILocalHero localHero,
             out IPlayerCommands commands,
-            out InputConfig config)
+            out InputConfig config,
+            Func<double> now)
         {
             onTap = new Subject<Vector2>();
             onDrag = new Subject<DragGesture>();
+            onInterrupted = new Subject<Unit>();
+            onPinch = new Subject<PinchTwistGesture>();
 
             var gestures = Substitute.For<ITouchGestures>();
             gestures.Tap.Returns(onTap);
             gestures.Drag.Returns(onDrag);
-            gestures.PinchTwist.Returns(Observable.Empty<PinchTwistGesture>());
+            gestures.PinchTwist.Returns(onPinch);
+            gestures.Interrupted.Returns(onInterrupted);
 
             arenaSpace = Substitute.For<IArenaSpace>();
             arenaSpace.TryScreenToArena(Arg.Any<Vector2>(), out Arg.Any<float2>())
@@ -135,7 +141,7 @@ namespace Game.Tests.EditMode
             commands = Substitute.For<IPlayerCommands>();
             config = ScriptableObject.CreateInstance<InputConfig>();
 
-            InputRouter router = new(gestures, arenaSpace, localHero, commands, config);
+            InputRouter router = new(gestures, arenaSpace, localHero, commands, config, now);
             router.Start();
             return router;
         }

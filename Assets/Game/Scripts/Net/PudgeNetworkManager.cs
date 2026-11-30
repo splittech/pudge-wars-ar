@@ -215,6 +215,11 @@ namespace Game.Net
             NetworkClient.ReplaceHandler<SceneMessage>(OnSceneMessage);
         }
 
+        internal bool ChangeBots(bool add)
+        {
+            return _matchFactory != null && _matchFactory.ChangeBots(add);
+        }
+
         internal void AttachMatchFactory(NetworkPrefabFactory factory)
         {
             if (_matchFactory != null && _matchFactory != factory)

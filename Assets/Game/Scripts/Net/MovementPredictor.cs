@@ -21,6 +21,10 @@ namespace Game.Net
         private Rect2 _bounds;
         private Rect2 _homeBounds;
         private float _speed;
+        private float _turnSpeed;
+        private uint _actionSequence;
+        private uint _lastAppliedAction;
+        private bool _isThrowTarget;
         private uint _epoch;
         private uint _sequence;
         private uint _targetSequence;
@@ -62,7 +66,10 @@ namespace Game.Net
             get; private set;
         }
         public bool Ready => _initialized;
-        public bool CanMove => _state.Alive && !_state.IsPulled;
+        public bool CanMove => _state.Alive && !_state.IsPulled && !_state.HookActive;
+        public bool HookActive => _state.HookActive;
+        public bool HasPendingThrow => _state.HasPendingThrow;
+        public Vector2 Facing => new(_state.Facing.x, _state.Facing.y);
         public Vector2 Position => new(_state.Pos.x, _state.Pos.y);
         public Vector2 Target => new(_state.MoveTarget.x, _state.MoveTarget.y);
         public Vector2 AuthoritativePosition
@@ -85,7 +92,18 @@ namespace Game.Net
         {
             SelectBank(_state.Pos.x);
             HeroState previous = _state;
-            HeroMovement.Step(ref _state, _speed, _bounds, Delta);
+            if (_state.HasPendingThrow && _turnSpeed == 0)
+            {
+                HeroFacing.Turn(ref _state, _state.PendingThrowDirection, 0, Delta);
+            }
+
+            if (_state.HasPendingThrow && HeroFacing.IsAligned(_state.Facing, _state.PendingThrowDirection))
+            {
+                _state.HasPendingThrow = false;
+                _state.HookActive = true;
+            }
+
+            HeroMovement.Step(ref _state, _speed, _bounds, Delta, _turnSpeed);
             _state.Pos = HeroCollision.Move(previous, _state.Pos, obstacles);
             if (_room != null)
             {
@@ -104,6 +122,9 @@ namespace Game.Net
             AckSequence = 0;
             HistorySize = 0;
             _pendingTarget = false;
+            _actionSequence = 0;
+            _lastAppliedAction = 0;
+            _isThrowTarget = false;
             _initialized = false;
             Error = 0;
             Corrections = 0;
@@ -111,18 +132,64 @@ namespace Game.Net
             Array.Clear(_history, 0, Capacity);
         }
 
-        public bool Move(Vector2 point)
+        public bool Move(Vector2 point, uint actionSequence = 0)
         {
-            if (!_initialized || !_state.Alive || _state.IsPulled || !SessionSerialization.Finite(point))
+            if (!_initialized || !CanMove || !SessionSerialization.Finite(point))
             {
                 return false;
             }
 
             _target = Geo2D.ClampToRect(new float2(point.x, point.y), _bounds);
+            _actionSequence = actionSequence;
+            _isThrowTarget = false;
             _pendingTarget = true;
             _targetSequence = 0;
-            _state.MoveTarget = _target;
+            ApplyAction(_target, false, actionSequence);
             return true;
+        }
+
+        public bool PrepareThrow(Vector2 direction, uint actionSequence)
+        {
+            if (!_initialized || !CanMove || !SessionSerialization.Finite(direction) || direction.sqrMagnitude < 1e-12f)
+            {
+                return false;
+            }
+
+            _target = math.normalize(new float2(direction.x, direction.y));
+            _actionSequence = actionSequence;
+            _isThrowTarget = true;
+            _pendingTarget = true;
+            _targetSequence = 0;
+            ApplyAction(_target, true, actionSequence);
+            return true;
+        }
+
+        private void ApplyAction(float2 target, bool isThrow, uint sequence)
+        {
+            if (sequence != 0 && sequence <= _lastAppliedAction)
+            {
+                return;
+            }
+
+            _lastAppliedAction = sequence;
+            _state.HasPendingThrow = isThrow;
+            if (isThrow)
+            {
+                _state.PendingThrowDirection = target;
+                _state.MoveTarget = _state.Pos;
+            }
+            else
+            {
+                _state.MoveTarget = target;
+            }
+        }
+
+        public void CancelThrow()
+        {
+            _state.HasPendingThrow = false;
+            _state.HookActive = false;
+            _state.MoveTarget = _state.Pos;
+            _pendingTarget = false;
         }
 
         public void Suspend(bool alive, bool pulled)
@@ -130,6 +197,7 @@ namespace Game.Net
             _state.Alive = alive;
             _state.IsPulled = pulled;
             _state.MoveTarget = _state.Pos;
+            _state.HasPendingThrow = false;
             _pendingTarget = false;
         }
 
@@ -147,7 +215,9 @@ namespace Game.Net
                 ClientTick = ++Tick,
                 SessionEpoch = _epoch,
                 HasMoveTarget = _pendingTarget,
-                Target = new Vector2(_target.x, _target.y)
+                Target = new Vector2(_target.x, _target.y),
+                ActionSequence = _actionSequence,
+                IsThrow = _isThrowTarget
             };
             if (_pendingTarget && _targetSequence == 0)
             {
@@ -183,7 +253,9 @@ namespace Game.Net
             if (snapshot.SessionEpoch != _epoch || (_initialized && snapshot.ServerTick <= LastServerTick)
                 || !SessionSerialization.Finite(snapshot.Pos) || !SessionSerialization.Finite(snapshot.MoveTarget)
                 || !SessionSerialization.TimeValid(snapshot.ServerTime) || !float.IsFinite(snapshot.MoveSpeed)
-                || snapshot.MoveSpeed < 0 || snapshot.AckSequence > _sequence)
+                || snapshot.MoveSpeed < 0 || snapshot.AckSequence > _sequence
+                || !SessionSerialization.Finite(snapshot.Facing) || !SessionSerialization.Finite(snapshot.PendingThrowDirection)
+                || !float.IsFinite(snapshot.TurnSpeed) || snapshot.TurnSpeed < 0)
             {
                 return false;
             }
@@ -205,12 +277,20 @@ namespace Game.Net
             _state.MoveTarget = new float2(snapshot.MoveTarget.x, snapshot.MoveTarget.y);
             _state.Alive = snapshot.Alive;
             _state.IsPulled = snapshot.IsPulled;
+            _state.Facing = new float2(snapshot.Facing.x, snapshot.Facing.y);
+            _state.PendingThrowDirection = new float2(snapshot.PendingThrowDirection.x, snapshot.PendingThrowDirection.y);
+            _state.HasPendingThrow = snapshot.HasPendingThrow;
+            _state.HookActive = snapshot.HookActive;
+            _turnSpeed = snapshot.TurnSpeed;
+            _lastAppliedAction = snapshot.ActionSequence;
             _speed = snapshot.MoveSpeed;
             AuthoritativePosition = snapshot.Pos;
             ServerTime = snapshot.ServerTime;
             LastServerTick = snapshot.ServerTick;
             AckSequence = snapshot.AckSequence;
-            if (_pendingTarget && _targetSequence != 0 && AckSequence >= _targetSequence)
+            bool actionAcknowledged = _actionSequence != 0 && snapshot.ActionSequence >= _actionSequence;
+            bool legacyAcknowledged = _actionSequence == 0 && _targetSequence != 0 && AckSequence >= _targetSequence;
+            if (_pendingTarget && (actionAcknowledged || legacyAcknowledged))
             {
                 _pendingTarget = false;
             }
@@ -237,9 +317,13 @@ namespace Game.Net
                 for (uint tick = snapshot.ServerTick + 1; tick <= replayEnd; tick++)
                 {
                     ref Entry entry = ref _history[tick % Capacity];
-                    if (entry.Frame.HasMoveTarget && entry.Frame.Sequence > AckSequence)
+                    if (entry.Frame.HasMoveTarget && (entry.Frame.ActionSequence > snapshot.ActionSequence
+                        || (entry.Frame.ActionSequence == 0 && entry.Frame.Sequence > AckSequence)))
                     {
-                        _state.MoveTarget = new float2(entry.Frame.Target.x, entry.Frame.Target.y);
+                        ApplyAction(
+                            new float2(entry.Frame.Target.x, entry.Frame.Target.y),
+                            entry.Frame.IsThrow,
+                            entry.Frame.ActionSequence);
                     }
 
                     if (predict)
@@ -253,7 +337,7 @@ namespace Game.Net
             }
             if (_pendingTarget)
             {
-                _state.MoveTarget = _target;
+                ApplyAction(_target, _isThrowTarget, _actionSequence);
             }
 
             _initialized = true;
