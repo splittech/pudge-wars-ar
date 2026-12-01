@@ -4,6 +4,8 @@ LAN-дуэль на хуках в AR для Android/ARCore. Unity 6000.6.5f1, UR
 
 Источники требований и архитектуры: [ТДД](Docs/pudge_wars_ar_tdd.md) и [чек-лист](Docs/pudge_wars_ar_checklist.md).
 
+Для знакомства с устройством проекта: [подробное объяснение архитектуры, мультиплеера и Mirror](Docs/project_overview.md).
+
 ## Текущее состояние — 30.11.2026
 
 - Unity 6000.6.5f1, URP; Android/ARCore, IL2CPP/ARM64. ТДД v1.62, чеклист v1.49. Комната XR Simulation исключена из масок Flat-камеры и камеры меню.
