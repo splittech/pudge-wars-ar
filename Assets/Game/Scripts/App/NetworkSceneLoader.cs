@@ -49,6 +49,7 @@ namespace Game.App
                 }
 
                 SceneManager.SetActiveScene(scene);
+                await _loadingScreen.HideScreenAsync(ct);
             }
             finally
             {

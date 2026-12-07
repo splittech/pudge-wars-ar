@@ -24,7 +24,9 @@ namespace Game.Services.LoadingScreen
 
         protected override UniTask HideAsync(CancellationToken ct)
         {
-            return FadeAsync(false, ct);
+            ct.ThrowIfCancellationRequested();
+            SetVisibleImmediate(false);
+            return UniTask.CompletedTask;
         }
 
         protected override void SetVisibleImmediate(bool visible)

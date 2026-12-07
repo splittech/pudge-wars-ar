@@ -12,7 +12,7 @@ namespace Game.UI
             LoadingViewModel model = ViewModel;
             Text("description", model.Description);
             Progress("progress", model.Progress);
-            Observe(model.ProgressText, value => Element<ProgressBar>("progress").title = value);
+            Text("progressText", model.ProgressText);
             Visible("loading", model.Visible);
             Observe(model.Transparent, value => Element<VisualElement>("loading").EnableInClassList("transparent", value));
         }

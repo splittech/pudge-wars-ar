@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:Style src="Interface.uss" />
-  <ui:VisualElement class="screen match-screen" picking-mode="Ignore">
+  <ui:VisualElement name="matchScreen" class="screen match-screen" picking-mode="Ignore">
     <ui:VisualElement name="worldBars" class="world-layer" picking-mode="Ignore" />
     <ui:ScrollView name="lobby" class="panel lobby-panel hidden" horizontal-scroller-visibility="Hidden">
       <ui:Label name="gameMode" text="Режим: командная дуэль" class="subtitle" />
@@ -26,14 +26,14 @@
       </ui:VisualElement>
       <ui:Label name="feed" class="feed" picking-mode="Ignore" />
       <ui:VisualElement class="spacer" picking-mode="Ignore" />
-      <ui:VisualElement name="shop" class="panel shop">
-        <ui:Label text="ПРОКАЧКА ХУКА" class="subtitle" />
-        <ui:Label name="hookStats" />
-        <ui:Button name="buyHook" />
-      </ui:VisualElement>
-      <ui:VisualElement class="panel player-bar">
-        <ui:Label name="health" /><ui:Label name="gold" />
-        <ui:ProgressBar name="cooldown" low-value="0" high-value="1" title="Хук" class="cooldown" />
+      <ui:VisualElement name="shop" class="panel compact-hud">
+        <ui:VisualElement name="cooldown" class="cooldown-ring" picking-mode="Ignore" />
+        <ui:VisualElement class="compact-stats" picking-mode="Ignore">
+          <ui:Label name="gold" />
+          <ui:Label name="hookLevel" class="compact-level" />
+        </ui:VisualElement>
+        <ui:Button name="buyHook" class="compact-upgrade" />
+        <ui:Label name="hookStats" class="hidden" />
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />

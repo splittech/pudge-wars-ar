@@ -94,6 +94,9 @@ namespace Game.UI
         private ReactiveProperty<float> _cooldown;
         public ReactiveProperty<float> Cooldown => _cooldown ??= Property<float>(0f);
 
+        private ReactiveProperty<string> _hookLevelText;
+        public ReactiveProperty<string> HookLevelText => _hookLevelText ??= Property<string>("");
+
         private ReactiveProperty<IReadOnlyList<WorldHealthBar>> _healthBars;
         public ReactiveProperty<IReadOnlyList<WorldHealthBar>> HealthBars => _healthBars ??= Property<IReadOnlyList<WorldHealthBar>>(Array.Empty<WorldHealthBar>());
 
@@ -313,6 +316,7 @@ namespace Game.UI
         {
             Gold.Value = $"Золото: {_status.Gold}";
             int level = _status.HookLevel;
+            HookLevelText.Value = $"Хук: {level}/{_hookConfig.MaxLevel}";
             bool max = level >= _hookConfig.MaxLevel || level >= _economy.UpgradePrices.Count;
             int price = 0;
             string priceText = "MAX";
@@ -322,7 +326,7 @@ namespace Game.UI
                 priceText = price.ToString();
             }
 
-            HookUpgradeText.Value = $"Повысить уровень хука · {level}/{_hookConfig.MaxLevel} · {priceText}";
+            HookUpgradeText.Value = $"Улучшить · {priceText}";
             HookStatsText.Value = $"Урон: {_status.Damage} · Скорость: {_status.Speed:0.##}\n"
                 + $"Дальность: {_status.Range:0.##} · Радиус: {_status.Radius:0.##}";
             CanBuyHook.Value = !max && _status.Gold >= price;

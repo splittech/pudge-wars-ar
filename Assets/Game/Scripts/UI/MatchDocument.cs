@@ -20,11 +20,15 @@ namespace Game.UI
             MatchViewModel model = ViewModel;
             Visible("trainingPanel", model.TrainingVisible);
             Visible("lobby", model.LobbyVisible);
+            Observe(model.LobbyVisible, visible =>
+            {
+                Element<VisualElement>("matchScreen").EnableInClassList("lobby-background", visible);
+            });
             Visible("results", model.ResultsVisible);
             Visible("hud", model.HudVisible);
             Text("trainingStatus", model.TrainingStatus);
             Text("timer", model.Timer);
-            Text("health", model.Health);
+            Text("hookLevel", model.HookLevelText);
             Text("countdown", model.Countdown);
             Text("feed", model.Feed);
             Text("score", model.Score);
@@ -36,7 +40,10 @@ namespace Game.UI
             Text("ready", model.ReadyText);
             Text("gold", model.Gold);
             Text("statistics", model.Statistics);
-            Progress("cooldown", model.Cooldown);
+            VisualElement cooldown = Element<VisualElement>("cooldown");
+            cooldown.generateVisualContent -= DrawCooldown;
+            cooldown.generateVisualContent += DrawCooldown;
+            Observe(model.Cooldown, value => cooldown.MarkDirtyRepaint());
             Visible("start", model.StartVisible);
             Enabled("start", model.CanStart);
             Visible("rematch", model.HostActionsVisible);
@@ -64,6 +71,43 @@ namespace Game.UI
             Button("resetTraining", model.ResetTraining);
         }
 
+        private void DrawCooldown(MeshGenerationContext context)
+        {
+            VisualElement element = context.visualElement;
+            Vector2 center = element.contentRect.center;
+            float radius = Mathf.Min(element.contentRect.width, element.contentRect.height) * 0.5f - 5f;
+            Painter2D painter = context.painter2D;
+            painter.lineWidth = 5f;
+
+            DrawRing(painter, center, radius, 1f, new Color(1f, 1f, 1f, 0.2f));
+            DrawRing(painter, center, radius, Mathf.Clamp01(ViewModel.Cooldown.Value), Color.white);
+        }
+
+        private static void DrawRing(
+            Painter2D painter,
+            Vector2 center,
+            float radius,
+            float progress,
+            Color color)
+        {
+            if (progress <= 0f || radius <= 0f)
+            {
+                return;
+            }
+
+            painter.strokeColor = color;
+            painter.BeginPath();
+            painter.MoveTo(center + new Vector2(0f, -radius));
+            int segments = Mathf.CeilToInt(64f * progress);
+
+            for (int i = 1; i <= segments; i++)
+            {
+                float angle = (progress * i / segments * 360f - 90f) * Mathf.Deg2Rad;
+                painter.LineTo(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+            }
+
+            painter.Stroke();
+        }
         protected override void UpdateView()
         {
             if (Root?.panel == null)
