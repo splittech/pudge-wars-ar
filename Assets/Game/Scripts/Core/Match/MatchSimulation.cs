@@ -12,6 +12,20 @@ namespace Game.Core.Match
 {
     public sealed partial class MatchSimulation
     {
+        private readonly struct Intent
+        {
+            public readonly uint Id;
+            public readonly float2 Value;
+            public readonly bool Throw;
+
+            public Intent(uint id, float2 value, bool isThrow)
+            {
+                Id = id;
+                Value = value;
+                Throw = isThrow;
+            }
+        }
+
         private HeroState[] _heroes;
         private HookState[] _hooks;
         private readonly ArenaConfigData _arena;
@@ -24,30 +38,12 @@ namespace Game.Core.Match
         private readonly List<HeroDamaged> _damage = new(8);
         private readonly List<HeroDied> _deaths = new(8);
 
-        private readonly struct Intent
-        {
-            public readonly uint Id;
-            public readonly float2 Value;
-            public readonly bool Throw;
-            public Intent(uint id, float2 value, bool isThrow)
-            {
-                Id = id;
-                Value = value;
-                Throw = isThrow;
-            }
-        }
-
-        public double Time
-        {
-            get; private set;
-        }
-        public uint TickCount
-        {
-            get; private set;
-        }
         public int HeroCount => _heroes.Length;
         public float HeroMoveSpeed => _heroConfig.MoveSpeed;
         public float HeroTurnSpeed => _heroConfig.TurnSpeed;
+        public uint TickCount { get; private set; }
+        public double Time { get; private set; }
+
         public IReadOnlyList<HookThrown> Throws => _throws;
         public IReadOnlyList<HookHit> Hits => _hits;
         public IReadOnlyList<HookClash> Clashes => _clashes;
@@ -56,13 +52,15 @@ namespace Game.Core.Match
         public HeroState GetHero(int index) => _heroes[index];
         public HookState GetHook(int index) => _hooks[index];
 
-        public MatchSimulation(ArenaConfigData arena, HeroConfigData heroConfig,
-            HookConfigData hookConfig, HeroState[] heroes, double initialTime = 0)
+        public MatchSimulation(
+            ArenaConfigData arena,
+            HeroConfigData heroConfig,
+            HookConfigData hookConfig,
+            HeroState[] heroes,
+            double initialTime = 0)
         {
             if (heroes == null || !math.isfinite(initialTime))
-            {
                 throw new ArgumentException("Heroes and a finite initial timestamp are required.");
-            }
 
             if (!math.isfinite(hookConfig.Speed) || hookConfig.Speed <= 0 ||
                 !math.isfinite(hookConfig.Range) || hookConfig.Range <= 0 ||
@@ -78,20 +76,18 @@ namespace Game.Core.Match
             _hookConfig = hookConfig;
             _heroes = (HeroState[])heroes.Clone();
             _hooks = new HookState[heroes.Length];
+
             Time = initialTime;
+
             for (int i = 0; i < heroes.Length; i++)
             {
                 if (_heroes[i].Id == 0 || !math.all(math.isfinite(_heroes[i].Pos)))
-                {
                     throw new ArgumentException("Heroes require unique nonzero IDs and finite positions.");
-                }
 
                 for (int j = 0; j < i; j++)
                 {
                     if (_heroes[i].Id == _heroes[j].Id)
-                    {
                         throw new ArgumentException("Duplicate hero ID.");
-                    }
                 }
 
                 var bounds = ArenaBounds.ForTeam(arena, _heroes[i].Team, _heroes[i].Radius);
@@ -103,8 +99,15 @@ namespace Game.Core.Match
             }
         }
 
-        public void Enqueue(MoveIntent intent) => _intents.Enqueue(new Intent(intent.PlayerId, intent.ArenaPoint, false));
-        public void Enqueue(ThrowHookIntent intent) => _intents.Enqueue(new Intent(intent.PlayerId, intent.Direction, true));
+        public void Enqueue(MoveIntent intent)
+        {
+            _intents.Enqueue(new Intent(intent.PlayerId, intent.ArenaPoint, false));
+        }
+
+        public void Enqueue(ThrowHookIntent intent)
+        {
+            _intents.Enqueue(new Intent(intent.PlayerId, intent.Direction, true));
+        }
 
         public void AddHero(HeroState hero)
         {
@@ -116,16 +119,18 @@ namespace Game.Core.Match
 
             hero.Pos = Geo2D.ClampToRect(hero.Pos, ArenaBounds.ForTeam(_arena, hero.Team, hero.Radius));
             hero.MoveTarget = hero.Pos;
+
             InitializeFacing(ref hero);
             InitializeHookStats(ref hero);
+
             if (Rules != null)
-            {
                 hero.Gold = _economy.StartGold;
-            }
 
             int index = _heroes.Length;
+
             Array.Resize(ref _heroes, index + 1);
             Array.Resize(ref _hooks, index + 1);
+
             _heroes[index] = hero;
             _hooks[index] = new HookState { OwnerId = hero.Id };
         }
@@ -145,15 +150,15 @@ namespace Game.Core.Match
                 _heroes[index].MoveTarget = _heroes[index].Pos;
                 _heroes[index].HasPendingThrow = false;
             }
+
             // Discard queued input from the disconnected controller, preserving other players' order.
             int count = _intents.Count;
             for (int i = 0; i < count; i++)
             {
                 Intent intent = _intents.Dequeue();
+
                 if (intent.Id != playerId)
-                {
                     _intents.Enqueue(intent);
-                }
             }
         }
 
@@ -166,12 +171,14 @@ namespace Game.Core.Match
             }
 
             StopMovement(playerId);
+
             int pulled = Find(_hooks[index].TargetId);
             if (_hooks[index].Phase == HookPhase.Pulling && pulled >= 0)
             {
                 _heroes[pulled].IsPulled = false;
                 _heroes[pulled].MoveTarget = _heroes[pulled].Pos;
             }
+
             for (int i = 0; i < _hooks.Length; i++)
             {
                 if (_hooks[i].Phase == HookPhase.Pulling && _hooks[i].TargetId == playerId)
@@ -180,6 +187,7 @@ namespace Game.Core.Match
                     _hooks[i].TargetId = 0;
                 }
             }
+
             Array.Copy(_heroes, index + 1, _heroes, index, _heroes.Length - index - 1);
             Array.Copy(_hooks, index + 1, _hooks, index, _hooks.Length - index - 1);
             Array.Resize(ref _heroes, _heroes.Length - 1);

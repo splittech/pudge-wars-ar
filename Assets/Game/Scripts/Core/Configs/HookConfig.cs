@@ -38,7 +38,17 @@ namespace Game.Core.Configs
 
         public HookConfigData ToData()
         {
-            return new HookConfigData(_range, _speed, _radius, _damage, _cooldown, _rangePerLevel, _speedPerLevel, _radiusPerLevel, _damagePerLevel, _maxLevel);
+            return new HookConfigData(
+                _range,
+                _speed,
+                _radius,
+                _damage,
+                _cooldown,
+                _rangePerLevel,
+                _speedPerLevel,
+                _radiusPerLevel,
+                _damagePerLevel,
+                _maxLevel);
         }
     }
 }

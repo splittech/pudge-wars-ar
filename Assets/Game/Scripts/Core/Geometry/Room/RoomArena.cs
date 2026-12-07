@@ -9,24 +9,28 @@ namespace Game.Core.Geometry
         public const int MaximumObstacles = 16;
         public const int MaximumVertices = 64;
         public const float MetersPerUnit = 0.1f;
+
         private readonly IReadOnlyList<float2>[] _polygons;
+
+        public int PolygonCount => _polygons.Length;
+        public IReadOnlyList<float2> GetPolygon(int index) => _polygons[index];
+
+        public Rect2 Bounds { get; }
 
         public RoomArena(float2[] boundary, params float2[][] obstacles)
         {
             if (boundary == null || obstacles == null || obstacles.Length > MaximumObstacles)
-            {
                 throw new ArgumentException("Room polygon limits exceeded.");
-            }
 
             _polygons = new IReadOnlyList<float2>[obstacles.Length + 1];
             _polygons[0] = CopyPolygon(boundary);
+
             for (int i = 0; i < obstacles.Length; i++)
-            {
                 _polygons[i + 1] = CopyPolygon(obstacles[i]);
-            }
 
             float2 minimum = boundary[0];
             float2 maximum = minimum;
+
             foreach (float2 point in boundary)
             {
                 minimum = math.min(minimum, point);
@@ -39,9 +43,7 @@ namespace Game.Core.Geometry
                 foreach (float2 point in _polygons[i])
                 {
                     if (!Inside(_polygons[0], point) || DistanceToEdges(_polygons[0], point) < 0.001f)
-                    {
                         throw new ArgumentException("Furniture must be strictly inside the room.");
-                    }
                 }
 
                 for (int j = 0; j < i; j++)
@@ -55,20 +57,20 @@ namespace Game.Core.Geometry
             }
         }
 
-        public Rect2 Bounds { get; }
-        public int PolygonCount => _polygons.Length;
-        public IReadOnlyList<float2> GetPolygon(int index) => _polygons[index];
-
         public bool Contains(float2 point, float radius)
         {
-            if (!math.all(math.isfinite(point)) || !math.isfinite(radius) || radius < 0 || !Inside(_polygons[0], point))
+            if (!math.all(math.isfinite(point)) ||
+                !math.isfinite(radius) ||
+                !Inside(_polygons[0], point) ||
+                radius < 0)
             {
                 return false;
             }
 
             for (int i = 0; i < _polygons.Length; i++)
             {
-                if ((i > 0 && Inside(_polygons[i], point)) || DistanceToEdges(_polygons[i], point) < radius + 0.0001f)
+                if ((i > 0 && Inside(_polygons[i], point)) ||
+                     DistanceToEdges(_polygons[i], point) < radius + 0.0001f)
                 {
                     return false;
                 }
@@ -80,15 +82,11 @@ namespace Game.Core.Geometry
         public float2 Move(float2 start, float2 destination, float radius)
         {
             if (!Contains(start, radius))
-            {
                 return start;
-            }
 
             float fraction = Sweep(start, destination, radius);
             if (fraction >= 1 && Contains(destination, radius))
-            {
                 return destination;
-            }
 
             float distance = math.distance(start, destination);
             float safeFraction = math.max(0, fraction - 0.001f / math.max(distance, 0.001f));
@@ -109,12 +107,14 @@ namespace Game.Core.Geometry
             float earliest = 1;
             float2 normals = float2.zero;
             float2 velocity = end - start;
+
             foreach (IReadOnlyList<float2> polygon in _polygons)
             {
                 for (int i = 0; i < polygon.Count; i++)
                 {
                     float2 a = polygon[i];
                     float2 b = polygon[(i + 1) % polygon.Count];
+
                     if (Geo2D.SweptCircle(start, end, radius, a, 0, out float endpoint))
                     {
                         float2 endpointNormal = math.normalizesafe(
@@ -128,17 +128,15 @@ namespace Game.Core.Geometry
                     float2 tangent = edge / length;
                     var normal = new float2(-tangent.y, tangent.x);
                     float speed = math.dot(velocity, normal);
+
                     if (math.abs(speed) < 1e-8f)
-                    {
                         continue;
-                    }
 
                     float distance = math.dot(start - a, normal);
                     float side = distance >= 0 ? 1 : -1;
+
                     if (speed * side >= 0)
-                    {
                         continue;
-                    }
 
                     float time = (side * radius - distance) / speed;
                     float projection = math.dot(start + velocity * time - a, tangent);
@@ -236,39 +234,31 @@ namespace Game.Core.Geometry
         private static IReadOnlyList<float2> CopyPolygon(float2[] points)
         {
             if (points == null || points.Length < 3 || points.Length > MaximumVertices)
-            {
                 throw new ArgumentException("A polygon requires 3–64 vertices.");
-            }
 
             float area = 0;
             for (int i = 0; i < points.Length; i++)
             {
                 float2 a = points[i];
                 float2 b = points[(i + 1) % points.Length];
+
                 if (!math.all(math.isfinite(a)) || math.any(math.abs(a) > 1000) || math.distancesq(a, b) < 0.0001f)
-                {
                     throw new ArgumentException("Polygon coordinates or edges are invalid.");
-                }
 
                 area += a.x * b.y - b.x * a.y;
+
                 for (int j = i + 2; j < points.Length; j++)
                 {
                     if (i == 0 && j == points.Length - 1)
-                    {
                         continue;
-                    }
 
                     if (Intersects(a, b, points[j], points[(j + 1) % points.Length]))
-                    {
                         throw new ArgumentException("Polygon must not self-intersect.");
-                    }
                 }
             }
 
             if (math.abs(area) < 0.02f)
-            {
                 throw new ArgumentException("Polygon area is too small.");
-            }
 
             return Array.AsReadOnly((float2[])points.Clone());
         }
@@ -276,14 +266,14 @@ namespace Game.Core.Geometry
         private static bool Inside(IReadOnlyList<float2> polygon, float2 point)
         {
             bool inside = false;
+
             for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
             {
                 float2 a = polygon[i];
                 float2 b = polygon[j];
+
                 if ((a.y > point.y) != (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x)
-                {
                     inside = !inside;
-                }
             }
 
             return inside;
@@ -292,11 +282,13 @@ namespace Game.Core.Geometry
         private static float DistanceToEdges(IReadOnlyList<float2> polygon, float2 point)
         {
             float distance = float.MaxValue;
+
             for (int i = 0; i < polygon.Count; i++)
             {
                 float2 a = polygon[i];
                 float2 edge = polygon[(i + 1) % polygon.Count] - a;
                 float2 closest = a + edge * math.saturate(math.dot(point - a, edge) / math.lengthsq(edge));
+
                 distance = math.min(distance, math.distance(point, closest));
             }
 
@@ -319,7 +311,10 @@ namespace Game.Core.Geometry
             return false;
         }
 
-        private static float Cross(float2 a, float2 b) => a.x * b.y - a.y * b.x;
+        private static float Cross(float2 a, float2 b)
+        {
+            return a.x * b.y - a.y * b.x;
+        }
 
         private static bool Intersects(float2 a, float2 b, float2 c, float2 d)
         {

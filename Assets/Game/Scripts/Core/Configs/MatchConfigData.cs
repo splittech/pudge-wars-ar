@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace Game.Core.Configs
 {
     public readonly struct MatchConfigData
@@ -12,7 +9,13 @@ namespace Game.Core.Configs
         public readonly float PlacementTimeout;
         public readonly int MaxPlayers;
 
-        public MatchConfigData(int tickRate, int killsToWin, float matchDuration, float countdownDuration, float placementTimeout, int maxPlayers)
+        public MatchConfigData(
+            int tickRate,
+            int killsToWin,
+            float matchDuration,
+            float countdownDuration,
+            float placementTimeout,
+            int maxPlayers)
         {
             TickRate = tickRate;
             KillsToWin = killsToWin;

@@ -19,8 +19,8 @@ namespace Game.Core.Configs
         {
             TapMaxTime = tapMaxTime;
             DragThreshold = dragThreshold;
-            if (!float.IsFinite(doubleTapMaxInterval) || doubleTapMaxInterval <= 0
-                || !float.IsFinite(doubleTapDistance) || doubleTapDistance <= 0)
+            if (!float.IsFinite(doubleTapMaxInterval) || doubleTapMaxInterval <= 0 ||
+                !float.IsFinite(doubleTapDistance) || doubleTapDistance <= 0)
             {
                 throw new System.ArgumentOutOfRangeException(nameof(doubleTapMaxInterval));
             }

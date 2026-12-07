@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Game.Core.Configs
 {
@@ -24,18 +23,18 @@ namespace Game.Core.Configs
             int enemyTerritoryDamage = 50,
             float turnSpeed = 0)
         {
-            if (!float.IsFinite(enemyTerritoryGracePeriod) || enemyTerritoryGracePeriod < 0
-                || !float.IsFinite(enemyTerritoryDamageInterval) || enemyTerritoryDamageInterval <= 0 || enemyTerritoryDamage < 0)
+            if (!float.IsFinite(enemyTerritoryGracePeriod) || enemyTerritoryGracePeriod < 0 ||
+                !float.IsFinite(enemyTerritoryDamageInterval) || enemyTerritoryDamageInterval <= 0 ||
+                enemyTerritoryDamage < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(enemyTerritoryGracePeriod));
             }
 
             MaxHp = maxHp;
             MoveSpeed = moveSpeed;
+
             if (!float.IsFinite(turnSpeed) || turnSpeed < 0)
-            {
                 throw new ArgumentOutOfRangeException(nameof(turnSpeed));
-            }
 
             TurnSpeed = turnSpeed;
             Radius = radius;

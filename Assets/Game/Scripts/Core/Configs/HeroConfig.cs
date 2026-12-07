@@ -24,8 +24,10 @@ namespace Game.Core.Configs
 
         [BoxGroup("Enemy Territory"), Min(0)]
         [SerializeField] private float _enemyTerritoryGracePeriod = 5f;
+
         [BoxGroup("Enemy Territory"), Min(0.01f)]
         [SerializeField] private float _enemyTerritoryDamageInterval = 1f;
+
         [BoxGroup("Enemy Territory"), Min(0)]
         [SerializeField] private int _enemyTerritoryDamage = 50;
 

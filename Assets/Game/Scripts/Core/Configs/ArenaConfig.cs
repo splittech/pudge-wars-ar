@@ -1,6 +1,6 @@
 using Alchemy.Inspector;
-using UnityEngine;
 using Unity.Mathematics;
+using UnityEngine;
 
 namespace Game.Core.Configs
 {
@@ -8,16 +8,26 @@ namespace Game.Core.Configs
     public sealed class ArenaConfig : ScriptableObject
     {
         [BoxGroup("Arena")]
-        [SerializeField] private float2 _size = new float2(24f, 14f);
+        [SerializeField] private float2 _size = new(24f, 14f);
 
         [BoxGroup("Arena")]
         [SerializeField] private float _riverWidth = 3.5f;
 
         [BoxGroup("Arena")]
-        [SerializeField] private float2[] _teamASpawnPoints = new[] { new float2(-8f, -4f), new float2(-8f, 0f), new float2(-8f, 4f) };
+        [SerializeField]
+        private float2[] _teamASpawnPoints = new[] {
+            new float2(-8f, -4f),
+            new float2(-8f, 0f),
+            new float2(-8f, 4f)
+        };
 
         [BoxGroup("Arena")]
-        [SerializeField] private float2[] _teamBSpawnPoints = new[] { new float2(8f, -4f), new float2(8f, 0f), new float2(8f, 4f) };
+        [SerializeField]
+        private float2[] _teamBSpawnPoints = new[] {
+            new float2(8f, -4f),
+            new float2(8f, 0f),
+            new float2(8f, 4f)
+        };
 
         public ArenaConfigData ToData()
         {

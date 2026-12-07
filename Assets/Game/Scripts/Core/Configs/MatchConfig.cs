@@ -26,7 +26,13 @@ namespace Game.Core.Configs
 
         public MatchConfigData ToData()
         {
-            return new MatchConfigData(_tickRate, _killsToWin, _matchDuration, _countdownDuration, _placementTimeout, _maxPlayers);
+            return new MatchConfigData(
+                _tickRate,
+                _killsToWin,
+                _matchDuration,
+                _countdownDuration,
+                _placementTimeout,
+                _maxPlayers);
         }
     }
 }

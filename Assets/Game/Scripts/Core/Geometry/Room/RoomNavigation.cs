@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -16,19 +15,17 @@ namespace Game.Core.Geometry
             _room = room;
             _radius = radius;
             _spacing = (room.Bounds.Max - room.Bounds.Min) / 64;
+
             for (int i = 0; i < _walkable.Length; i++)
-            {
                 _walkable[i] = room.Contains(Point(i), radius);
-            }
         }
 
         public bool TryNext(float2 start, float2 goal, out float2 next)
         {
             next = start;
+
             if (!_room.Contains(start, _radius) || !_room.Contains(goal, _radius))
-            {
                 return false;
-            }
 
             if (_room.Sweep(start, goal, _radius) >= 1)
             {
@@ -38,14 +35,14 @@ namespace Game.Core.Geometry
 
             int source = Nearest(start);
             int destination = Nearest(goal);
+
             if (source < 0 || destination < 0)
-            {
                 return false;
-            }
 
             var costs = new float[4096];
             var parents = new int[4096];
             var open = new SortedSet<(float Cost, int Index)>();
+
             for (int i = 0; i < costs.Length; i++)
             {
                 costs[i] = float.PositiveInfinity;
@@ -54,24 +51,24 @@ namespace Game.Core.Geometry
 
             costs[source] = 0;
             open.Add((math.distance(Point(source), goal), source));
+
             while (open.Count > 0)
             {
                 (float Cost, int Index) current = open.Min;
                 open.Remove(current);
                 int index = current.Index;
+
                 if (index == destination)
                 {
                     int waypoint = destination;
+
                     while (parents[waypoint] >= 0 && parents[waypoint] != source)
-                    {
                         waypoint = parents[waypoint];
-                    }
 
                     next = Point(waypoint);
+
                     if (_room.Sweep(start, next, _radius) < 1)
-                    {
                         next = Point(source);
-                    }
 
                     return true;
                 }
@@ -82,22 +79,19 @@ namespace Game.Core.Geometry
                     {
                         int column = index % 64 + x;
                         int row = index / 64 + y;
+
                         if ((x == 0 && y == 0) || column < 0 || column >= 64 || row < 0 || row >= 64)
-                        {
                             continue;
-                        }
 
                         int neighbor = row * 64 + column;
+
                         if (!_walkable[neighbor] || _room.Sweep(Point(index), Point(neighbor), _radius) < 1)
-                        {
                             continue;
-                        }
 
                         float candidate = costs[index] + math.distance(Point(index), Point(neighbor));
+
                         if (candidate >= costs[neighbor])
-                        {
                             continue;
-                        }
 
                         float heuristic = math.distance(Point(neighbor), goal);
                         open.Remove((costs[neighbor] + heuristic, neighbor));
