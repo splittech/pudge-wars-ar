@@ -1,3 +1,4 @@
+using Game.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -171,11 +172,11 @@ namespace Game.App
 
             if (_placed)
             {
-                message = "Арена установлена. Ждём остальных игроков…";
+                message = UiText.Get("placement.status.waiting_for_players");
             }
             else
             {
-                message = _failure ?? roomProvider?.Message ?? provider?.Message ?? "Подготовка арены…";
+                message = _failure ?? roomProvider?.Message ?? provider?.Message ?? UiText.Get("placement.status.preparing_arena");
             }
 
             var status = new ArenaPlacementStatus(
@@ -254,7 +255,7 @@ namespace Game.App
                         cancellationToken: cancellationToken);
                     if (MatchStateNet.Active.Room == null)
                     {
-                        _failure = HeroNet.Local.RoomError + " Нажмите «Повторить совмещение», чтобы исправить карту.";
+                        _failure = UiText.Message(HeroNet.Local.RoomError) + UiText.Get("placement.hint.retry_alignment");
                         await UniTask.WaitUntil(() => false, cancellationToken: cancellationToken);
                     }
                 }
@@ -273,7 +274,7 @@ namespace Game.App
                 }
 
                 Debug.LogException(exception);
-                _failure = "Не удалось запустить AR. Выберите плоский режим.";
+                _failure = UiText.Get("placement.error.ar_start_failed");
                 // Keep the fallback available without restarting the failing operation every frame.
                 await UniTask.WaitUntil(() => cancellationToken.IsCancellationRequested);
             }

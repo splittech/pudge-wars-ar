@@ -1,3 +1,4 @@
+using Game.Localization;
 using Game.Input.Gestures;
 using Game.Input.Routing;
 using Game.Presentation;
@@ -90,7 +91,7 @@ namespace Game.App
             var hero = simulation.GetHero(0);
             var dummy = simulation.GetHero(1);
             var hook = simulation.GetHook(0);
-            return $"Манекен: {dummy.Hp} HP · Хук: {hook.Phase} · Перезарядка: {System.Math.Max(0, hero.HookCooldownEnd - simulation.Time):0.0} с";
+            return UiText.Get("training.status.dummy_hook_cooldown", dummy.Hp, hook.Phase, System.Math.Max(0, hero.HookCooldownEnd - simulation.Time));
         }
     }
 }

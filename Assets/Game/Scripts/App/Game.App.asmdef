@@ -2,6 +2,7 @@
     "name": "Game.App",
     "rootNamespace": "Game.App",
     "references": [
+        "Game.Localization",
         "Game.UI.Foundation",
         "Mirror",
 

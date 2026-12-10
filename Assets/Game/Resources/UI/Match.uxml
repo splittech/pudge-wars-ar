@@ -3,21 +3,21 @@
   <ui:VisualElement name="matchScreen" class="screen match-screen" picking-mode="Ignore">
     <ui:VisualElement name="worldBars" class="world-layer" picking-mode="Ignore" />
     <ui:ScrollView name="lobby" class="panel lobby-panel hidden" horizontal-scroller-visibility="Hidden">
-      <ui:Label name="gameMode" text="Режим: командная дуэль" class="subtitle" />
-      <ui:Label text="ЛОББИ" class="title" />
+      <ui:Label name="gameMode" class="subtitle" ></ui:Label>
+      <ui:Label class="title" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.heading.title" /></Bindings></ui:Label>
       <ui:VisualElement class="row">
         <ui:Label name="teamA" class="team" />
         <ui:Label name="teamB" class="team" />
       </ui:VisualElement>
       <ui:VisualElement class="row">
-        <ui:Button name="selectA" text="Команда A" class="column" />
-        <ui:Button name="selectB" text="Команда B" class="column" />
+        <ui:Button name="selectA" class="column" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.select_team_a" /></Bindings></ui:Button>
+        <ui:Button name="selectB" class="column" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.select_team_b" /></Bindings></ui:Button>
       </ui:VisualElement>
-      <ui:Button name="addBot" text="Добавить бота" />
-      <ui:Button name="removeBot" text="Удалить бота" />
-      <ui:Button name="ready" text="Готов" />
-      <ui:Button name="start" text="Начать" />
-      <ui:Button name="lobbyLeave" text="В меню" class="lobby-leave" />
+      <ui:Button name="addBot" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.add_bot" /></Bindings></ui:Button>
+      <ui:Button name="removeBot" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.remove_bot" /></Bindings></ui:Button>
+      <ui:Button name="ready" ></ui:Button>
+      <ui:Button name="start" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.start_match" /></Bindings></ui:Button>
+      <ui:Button name="lobbyLeave" class="lobby-leave" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.return_to_menu" /></Bindings></ui:Button>
     </ui:ScrollView>
     <ui:VisualElement name="hud" class="hud hidden" picking-mode="Ignore">
       <ui:VisualElement class="panel top-bar">
@@ -38,15 +38,15 @@
     </ui:VisualElement>
     <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />
     <ui:VisualElement name="results" class="panel hidden">
-      <ui:Label text="РЕЗУЛЬТАТЫ" class="title" />
+      <ui:Label class="title" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="results.heading.title" /></Bindings></ui:Label>
       <ui:ScrollView><ui:Label name="statistics" /></ui:ScrollView>
-      <ui:Button name="rematch" text="Реванш" /><ui:Button name="returnToLobby" text="В лобби" />
+      <ui:Button name="rematch" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="results.action.rematch" /></Bindings></ui:Button><ui:Button name="returnToLobby" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="results.action.return_to_lobby" /></Bindings></ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="trainingPanel" class="panel hidden">
-      <ui:Label text="ТРЕНИРОВКА" class="subtitle" />
+      <ui:Label class="subtitle" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="training.heading.title" /></Bindings></ui:Label>
       <ui:Label name="trainingStatus" />
-      <ui:Button name="resetTraining" text="Сбросить тренировку" />
+      <ui:Button name="resetTraining" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="training.action.reset" /></Bindings></ui:Button>
     </ui:VisualElement>
-    <ui:Button name="leave" text="В меню" />
+    <ui:Button name="leave" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="match.action.return_to_menu" /></Bindings></ui:Button>
   </ui:VisualElement>
 </ui:UXML>

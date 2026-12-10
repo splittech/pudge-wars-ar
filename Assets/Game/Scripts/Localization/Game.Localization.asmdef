@@ -1,0 +1,9 @@
+{
+    "name": "Game.Localization",
+    "rootNamespace": "Game.Localization",
+    "references": [
+        "Unity.Localization",
+        "Unity.Addressables",
+        "Unity.ResourceManager"
+    ]
+}

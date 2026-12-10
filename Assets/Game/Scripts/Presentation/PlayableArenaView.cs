@@ -16,6 +16,7 @@ namespace Game.Presentation
         [SerializeField] private Transform _dummy;
         [SerializeField] private Transform _floor;
         [SerializeField] private Transform _river;
+        [SerializeField] private Transform[] _corners = System.Array.Empty<Transform>();
         [SerializeField] private LineRenderer _hook;
         [SerializeField] private float _hookWidth = 0.12f;
 
@@ -53,6 +54,12 @@ namespace Game.Presentation
             bool room = Game.Net.MatchStateNet.Active?.IsRoom == true;
             _floor.gameObject.SetActive(!room);
             _river.gameObject.SetActive(!room);
+
+            foreach (Transform corner in _corners)
+            {
+                corner.gameObject.SetActive(!room);
+            }
+
             UpdateRoomCamera();
         }
 

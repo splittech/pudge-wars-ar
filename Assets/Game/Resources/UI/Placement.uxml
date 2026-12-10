@@ -2,19 +2,19 @@
   <ui:Style src="Interface.uss" />
   <ui:VisualElement class="screen" picking-mode="Ignore">
     <ui:VisualElement name="placementPanel" class="panel placement-panel hidden" picking-mode="Ignore">
-      <ui:Label name="placementMessage" text="Подготовка арены…" picking-mode="Ignore" />
-      <ui:Button name="confirmPlacement" text="Готово" />
-      <ui:Button name="useFlat" text="Перейти в плоский режим" />
+      <ui:Label name="placementMessage" picking-mode="Ignore" ></ui:Label>
+      <ui:Button name="confirmPlacement" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="placement.action.confirm" /></Bindings></ui:Button>
+      <ui:Button name="useFlat" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="placement.action.use_flat_mode" /></Bindings></ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="roomControls" class="panel hidden" picking-mode="Ignore">
       <ui:VisualElement name="roomEditControls" picking-mode="Ignore">
-        <ui:Button name="roomObstacle" text="Контур мебели вручную" />
-        <ui:Button name="roomUndo" text="Отменить последнюю точку / мебель" />
+        <ui:Button name="roomObstacle" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="room.action.draw_furniture_contour" /></Bindings></ui:Button>
+        <ui:Button name="roomUndo" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="room.action.undo_point_or_furniture" /></Bindings></ui:Button>
       </ui:VisualElement>
-      <ui:Button name="roomRealign" text="Повторить совмещение" />
+      <ui:Button name="roomRealign" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="room.action.realign" /></Bindings></ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="trackingLost" class="tracking-lost hidden">
-      <ui:Label text="Трекинг потерян. Медленно наведите камеру на поверхность стола. Матч продолжается." />
+      <ui:Label ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ar.warning.tracking_lost" /></Bindings></ui:Label>
     </ui:VisualElement>
   </ui:VisualElement>
 </ui:UXML>

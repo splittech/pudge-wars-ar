@@ -1,9 +1,9 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:Style src="Interface.uss" />
   <ui:VisualElement name="loading" class="loading">
-    <ui:Label text="ЗАГРУЗКА" class="title" />
+    <ui:Label class="title" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="loading.heading.title" /></Bindings></ui:Label>
     <ui:Label name="description" class="subtitle" />
-    <ui:Label name="progressText" class="loading-percent" text="0%" />
+    <ui:Label name="progressText" class="loading-percent" ></ui:Label>
     <ui:ProgressBar name="progress" low-value="0" high-value="1" />
   </ui:VisualElement>
 </ui:UXML>

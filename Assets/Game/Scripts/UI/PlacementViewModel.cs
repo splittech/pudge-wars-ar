@@ -1,3 +1,4 @@
+using Game.Localization;
 using R3;
 using UnityEngine;
 using Game.UI.Foundation;
@@ -15,7 +16,7 @@ namespace Game.UI
         public ReactiveProperty<bool> RoomEditing => _roomEditing ??= Property<bool>(false);
 
         private ReactiveProperty<string> _message;
-        public ReactiveProperty<string> Message => _message ??= Property<string>("Подготовка арены…");
+        public ReactiveProperty<string> Message => _message ??= Property<string>(UiText.Get("placement.status.initial_preparing_arena"));
 
         private ReactiveProperty<bool> _panelVisible;
         public ReactiveProperty<bool> PanelVisible => _panelVisible ??= Property<bool>(false);

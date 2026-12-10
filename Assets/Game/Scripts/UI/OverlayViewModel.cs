@@ -1,3 +1,4 @@
+using Game.Localization;
 using R3;
 using UnityEngine;
 using Game.UI.Foundation;
@@ -14,7 +15,7 @@ namespace Game.UI
         public ReactiveProperty<string> Diagnostics => _diagnostics ??= Property<string>("");
 
         private ReactiveProperty<string> _arenaModeText;
-        public ReactiveProperty<string> ArenaModeText => _arenaModeText ??= Property<string>("Flat → AR");
+        public ReactiveProperty<string> ArenaModeText => _arenaModeText ??= Property<string>(UiText.Get("overlay.action.initial_switch_to_ar"));
 
         public void Initialize(IDiagnosticsSource source)
         {
@@ -41,7 +42,7 @@ namespace Game.UI
         private void Apply(DiagnosticsSnapshot state)
         {
             Diagnostics.Value = state.Text;
-            ArenaModeText.Value = state.UseAR ? "AR → Flat" : "Flat → AR";
+            ArenaModeText.Value = state.UseAR ? UiText.Get("overlay.action.switch_to_flat") : UiText.Get("overlay.action.switch_to_ar");
         }
     }
 }

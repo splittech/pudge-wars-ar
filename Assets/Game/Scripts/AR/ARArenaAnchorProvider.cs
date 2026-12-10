@@ -1,3 +1,4 @@
+using Game.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -75,7 +76,7 @@ namespace Game.AR
         public async UniTask<Pose> AcquireArenaPoseAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Message = "Проверяем поддержку AR…";
+            Message = UiText.Get("ar.status.checking_support");
             if (ARSession.state == ARSessionState.None || ARSession.state == ARSessionState.CheckingAvailability)
             {
                 // Availability changes global ARSession state; let it finish even if this flow is cancelled.
@@ -85,7 +86,7 @@ namespace Game.AR
 
             if (ARSession.state == ARSessionState.NeedsInstall)
             {
-                Message = "Установите сервисы Google Play для AR";
+                Message = UiText.Get("ar.hint.install_google_play_services");
                 await ARSession.Install().ToUniTask();
                 cancellationToken.ThrowIfCancellationRequested();
             }
@@ -93,7 +94,7 @@ namespace Game.AR
             if (ARSession.state == ARSessionState.Unsupported || ARSession.state == ARSessionState.NeedsInstall)
             {
                 Unavailable = true;
-                Message = "AR недоступен. Выберите плоский режим.";
+                Message = UiText.Get("ar.error.unavailable");
                 await UniTask.WaitUntil(() => false, cancellationToken: cancellationToken);
             }
 
@@ -107,7 +108,7 @@ namespace Game.AR
             IDisposable pinch = _gestures.PinchTwist.Subscribe(OnPinchTwist);
             try
             {
-                Message = "Медленно двигайте телефон: найдите горизонтальную поверхность";
+                Message = UiText.Get("ar.hint.find_horizontal_surface");
                 await UniTask.WaitUntil(() => _planes.trackables.count > 0, cancellationToken: cancellationToken);
                 while (!_confirm)
                 {
@@ -127,15 +128,15 @@ namespace Game.AR
                     DrawPreview();
                     if (_anchor != null)
                     {
-                        Message = "Двумя пальцами измените масштаб и поворот. Нажмите «Готово».";
+                        Message = UiText.Get("ar.hint.adjust_scale_and_rotation");
                     }
                     else if (hit)
                     {
-                        Message = "Наведите контур на стол и коснитесь экрана";
+                        Message = UiText.Get("ar.hint.tap_table_outline");
                     }
                     else
                     {
-                        Message = "Наведите центр экрана на найденную поверхность";
+                        Message = UiText.Get("ar.hint.aim_at_surface");
                     }
 
                     if (_tap && _anchor == null && hit && IsTracking.CurrentValue && _anchors.subsystem != null)
@@ -160,7 +161,7 @@ namespace Game.AR
                         }
                         else
                         {
-                            Message = "Не удалось создать якорь. Попробуйте ещё раз.";
+                            Message = UiText.Get("ar.error.anchor_creation_failed");
                         }
                     }
 

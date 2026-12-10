@@ -384,6 +384,11 @@ MonoBehaviour:
   _dummy: {fileID: 1627797015}
   _floor: {fileID: 1167506317}
   _river: {fileID: 1938127807}
+  _corners:
+  - {fileID: 1350240203}
+  - {fileID: 860853257}
+  - {fileID: 430083864}
+  - {fileID: 400732698}
   _hook: {fileID: 1475759765}
   _hookWidth: 0.12
   _camera: {fileID: 1844552820}

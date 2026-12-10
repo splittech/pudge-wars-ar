@@ -15,7 +15,7 @@ namespace Game.Tests.EditMode
     public sealed class RoomPlacementTests
     {
         [UnityTest]
-        public IEnumerator AutomaticProposal_ConfirmationFreezesMapBeforeSubmission()
+        public IEnumerator AutomaticProposal_SingleConfirmationSubmitsBoundaryWithoutFurniture()
         {
             var root = new GameObject("Automatic room placement test");
             var taps = new Subject<Vector2>();
@@ -39,10 +39,6 @@ namespace Game.Tests.EditMode
                 Assert.That(provider.CanConfirm, Is.True);
                 provider.Confirm();
                 yield return null;
-                Assert.That(provider.IsAutomaticScan, Is.False);
-                Assert.That(placement.Status, Is.EqualTo(UniTaskStatus.Pending));
-                provider.UpdateScanProposal(System.Array.Empty<RoomScanSurface>());
-                provider.Confirm();
                 for (int i = 0; i < 20 && placement.Status == UniTaskStatus.Pending; i++)
                 {
                     yield return null;
@@ -50,7 +46,8 @@ namespace Game.Tests.EditMode
 
                 Assert.That(placement.Status, Is.EqualTo(UniTaskStatus.Succeeded));
                 placement.GetAwaiter().GetResult();
-                Assert.That(provider.Room.PolygonCount, Is.EqualTo(2));
+                Assert.That(provider.IsAutomaticScan, Is.False);
+                Assert.That(provider.Room.PolygonCount, Is.EqualTo(1));
             }
             finally
             {
@@ -63,7 +60,7 @@ namespace Game.Tests.EditMode
         }
 
         [UnityTest]
-        public IEnumerator FlatScan_BoundaryUndoAndManualFurniture_ProducesValidatedMap()
+        public IEnumerator FlatScan_BoundaryUndoAndSingleConfirmation_ProducesValidatedMap()
         {
             var root = new GameObject("Room placement test");
             var cameraObject = new GameObject("Room scan camera");
@@ -93,18 +90,6 @@ namespace Game.Tests.EditMode
                 yield return null;
                 Assert.That(provider.CanConfirm, Is.True);
                 provider.Confirm();
-                yield return null;
-                provider.BeginObstacle();
-                foreach (var point in RoomArenaTests.Rectangle(-1, -1, 1, 1))
-                {
-                    Vector3 screen = camera.WorldToScreenPoint(new Vector3(point.x, 0, point.y));
-                    taps.OnNext(new Vector2(screen.x, screen.y));
-                    yield return null;
-                }
-
-                provider.Confirm();
-                yield return null;
-                provider.Confirm();
                 for (int i = 0; i < 20 && placement.Status == UniTaskStatus.Pending; i++)
                 {
                     yield return null;
@@ -112,8 +97,8 @@ namespace Game.Tests.EditMode
 
                 Assert.That(placement.Status, Is.EqualTo(UniTaskStatus.Succeeded));
                 placement.GetAwaiter().GetResult();
-                Assert.That(provider.Room.PolygonCount, Is.EqualTo(2));
-                Assert.That(provider.Room.Contains(Unity.Mathematics.float2.zero, 0.5f), Is.False);
+                Assert.That(provider.Room.PolygonCount, Is.EqualTo(1));
+                Assert.That(provider.Room.Contains(Unity.Mathematics.float2.zero, 0.5f), Is.True);
             }
             finally
             {

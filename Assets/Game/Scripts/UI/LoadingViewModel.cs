@@ -1,3 +1,4 @@
+using Game.Localization;
 using R3;
 using UnityEngine;
 using Game.UI.Foundation;
@@ -44,9 +45,9 @@ namespace Game.UI
 
         private void Apply(LoadingSnapshot state)
         {
-            Description.Value = state.Description;
+            Description.Value = UiText.Message(state.Description);
             Progress.Value = state.Progress;
-            ProgressText.Value = $"{state.Progress * 100:0}%";
+            ProgressText.Value = UiText.Get("loading.progress.percentage", state.Progress * 100);
             Visible.Value = state.Visible;
             Transparent.Value = state.Transparent;
         }

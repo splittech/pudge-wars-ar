@@ -122,9 +122,9 @@ namespace Game.Tests.EditMode
             MenuDocument view = CreateView<MenuDocument>("Menu");
             VisualElement home = view.Root.Q("homePage");
             Assert.That(home.Query<Button>().ToList().Count, Is.EqualTo(3));
-            Assert.That(home.Q<Button>("openCreate").text, Is.EqualTo("Создать"));
-            Assert.That(home.Q<Button>("openJoin").text, Is.EqualTo("Подключиться"));
-            Assert.That(home.Q<Button>("quit").text, Is.EqualTo("Выход"));
+            Assert.That(home.Q<Button>("openCreate").GetBinding("text"), Is.Not.Null);
+            Assert.That(home.Q<Button>("openJoin").GetBinding("text"), Is.Not.Null);
+            Assert.That(home.Q<Button>("quit").GetBinding("text"), Is.Not.Null);
             Assert.That(view.Root.Q("sessionSettings").ClassListContains("hidden"), Is.True);
 
             view.ViewModel.OpenCreate();
@@ -235,7 +235,7 @@ namespace Game.Tests.EditMode
             });
             typeof(MatchViewModel).GetMethod("RenderShop", Flags).Invoke(model, null);
             Assert.That(model.CanBuyHook.Value, Is.EqualTo(canBuy));
-            Assert.That(model.HookUpgradeText.Value, Does.Contain($"{level}/4"));
+            Assert.That(model.HookLevelText.Value, Does.Contain($"{level}/4"));
             Assert.That(model.HookUpgradeText.Value, Does.EndWith(price));
             Assert.That(model.HookStatsText.Value, Does.Contain((175 + level * 75).ToString()));
         }

@@ -1,3 +1,4 @@
+using Game.Localization;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -30,7 +31,7 @@ namespace Game.UI
         private IDisposable _matchSubscriptions;
         private bool _initialized;
         private ReactiveProperty<string> _modeText;
-        public ReactiveProperty<string> ModeText => _modeText ??= Property<string>("Режим: командная дуэль");
+        public ReactiveProperty<string> ModeText => _modeText ??= Property<string>(UiText.Get("match.mode.initial_team_duel"));
         private ReactiveProperty<bool> _teamControlsVisible;
         public ReactiveProperty<bool> TeamControlsVisible => _teamControlsVisible ??= Property<bool>(true);
 
@@ -150,16 +151,16 @@ namespace Game.UI
             {
                 double now = _hero.NetworkNow;
                 double seconds = Math.Max(0, _summary.MatchEnd - now);
-                Timer.Value = $"{(int)seconds / 60:00}:{(int)seconds % 60:00}";
+                Timer.Value = UiText.Get("hud.timer.minutes_seconds", (int)seconds / 60, (int)seconds % 60);
                 Cooldown.Value = 1 - Mathf.Clamp01((float)(_hero.HookCooldownEnd - now) / Math.Max(0.001f, _hookConfig.Cooldown));
                 if (_hero.Alive)
                 {
-                    Health.Value = $"HP {_hero.Hp}/{_heroConfig.MaxHp}";
+                    Health.Value = UiText.Get("hud.health.current", _hero.Hp, _heroConfig.MaxHp);
                 }
                 else
                 {
                     double respawnSeconds = Math.Max(0, _status.RespawnAt - now);
-                    Health.Value = $"Возрождение: {respawnSeconds:0.0}";
+                    Health.Value = UiText.Get("hud.health.respawn_countdown", respawnSeconds);
                 }
 
                 int count = 0;
@@ -211,7 +212,7 @@ namespace Game.UI
                         }),
                         _match.Events.Kills.Subscribe(value =>
                         {
-                            _kills.Enqueue($"{PlayerName(value.KillerId)} → {PlayerName(value.VictimId)}");
+                            _kills.Enqueue(UiText.Get("hud.feed.kill", PlayerName(value.KillerId), PlayerName(value.VictimId)));
                             while (_kills.Count > 4)
                             {
                                 _kills.Dequeue();
@@ -232,7 +233,7 @@ namespace Game.UI
             if (!ReferenceEquals(_hero, null))
             {
                 _heroSubscriptions = Disposable.Combine(
-                    _hero.Health.Subscribe(value => Health.Value = $"HP {value}/{_heroConfig.MaxHp}"),
+                    _hero.Health.Subscribe(value => Health.Value = UiText.Get("hud.health.changed", value, _heroConfig.MaxHp)),
                     _hero.Status.Subscribe(value =>
                     {
                         _status = value;
@@ -254,20 +255,25 @@ namespace Game.UI
             TeamA.Value = TeamText(Team.A);
             TeamB.Value = TeamText(Team.B);
             TeamControlsVisible.Value = !_match.IsRoom;
-            ModeText.Value = _match.IsRoom ? "Режим: комната · каждый за себя" : "Режим: командная дуэль";
+            ModeText.Value = _match.IsRoom ? UiText.Get("match.mode.room_free_for_all") : UiText.Get("match.mode.team_duel");
             if (_match.IsRoom)
             {
-                var players = new StringBuilder("КАЖДЫЙ ЗА СЕБЯ\n\n");
+                var players = new StringBuilder(UiText.Get("lobby.heading.free_for_all"));
                 foreach (PlayerInfo player in _match.PlayerRows)
                 {
-                    string readiness = player.Connected ? (player.Ready ? "готов" : "…") : "обрыв";
-                    players.AppendLine($"{player.Nickname} · {readiness}");
+                    string readiness = player.Ready ? UiText.Get("lobby.player.ready") : UiText.Get("lobby.player.waiting");
+
+                    if (!player.Connected)
+                    {
+                        readiness = UiText.Get("lobby.player.disconnected");
+                    }
+                    players.AppendLine(UiText.Get("lobby.player.room_row", player.Nickname, readiness));
                 }
 
                 TeamA.Value = players.ToString();
-                TeamB.Value = "Перед боем хост сканирует комнату. Все участники отмечают одинаковые две точки на полу.";
+                TeamB.Value = UiText.Get("lobby.hint.room_alignment");
             }
-            ReadyText.Value = IsReady() ? "Не готов" : "Готов";
+            ReadyText.Value = IsReady() ? UiText.Get("lobby.action.mark_not_ready") : UiText.Get("lobby.action.mark_ready");
             StartVisible.Value = _match.IsHost;
             CanStart.Value = _match.CanStart;
             HostActionsVisible.Value = _match.IsHost;
@@ -275,21 +281,21 @@ namespace Game.UI
 
         private string TeamText(Team team)
         {
-            string heading = team == Team.A ? "КОМАНДА A\n\n" : "КОМАНДА B\n\n";
+            string heading = team == Team.A ? UiText.Get("lobby.heading.team_a") : UiText.Get("lobby.heading.team_b");
             var text = new StringBuilder(heading);
 
             foreach (PlayerInfo player in _match.PlayerRows)
             {
                 if (player.Team == team)
                 {
-                    string readiness = player.Ready ? "готов" : "…";
+                    string readiness = player.Ready ? UiText.Get("lobby.team_player.ready") : UiText.Get("lobby.player.waiting");
 
                     if (!player.Connected)
                     {
-                        readiness = "обрыв";
+                        readiness = UiText.Get("lobby.team_player.disconnected");
                     }
 
-                    text.AppendLine($"{player.Nickname}  {readiness}");
+                    text.AppendLine(UiText.Get("lobby.player.team_row", player.Nickname, readiness));
                 }
             }
 
@@ -314,21 +320,21 @@ namespace Game.UI
 
         private void RenderShop()
         {
-            Gold.Value = $"Золото: {_status.Gold}";
+            Gold.Value = UiText.Get("hud.gold.balance", _status.Gold);
             int level = _status.HookLevel;
-            HookLevelText.Value = $"Хук: {level}/{_hookConfig.MaxLevel}";
+            HookLevelText.Value = UiText.Get("shop.hook.level", level, _hookConfig.MaxLevel);
             bool max = level >= _hookConfig.MaxLevel || level >= _economy.UpgradePrices.Count;
             int price = 0;
-            string priceText = "MAX";
+            string priceText = UiText.Get("shop.upgrade.maximum_level");
             if (!max)
             {
                 price = _economy.UpgradePrices[level];
                 priceText = price.ToString();
             }
 
-            HookUpgradeText.Value = $"Улучшить · {priceText}";
-            HookStatsText.Value = $"Урон: {_status.Damage} · Скорость: {_status.Speed:0.##}\n"
-                + $"Дальность: {_status.Range:0.##} · Радиус: {_status.Radius:0.##}";
+            HookUpgradeText.Value = UiText.Get("shop.upgrade.buy", priceText);
+            HookStatsText.Value = UiText.Get("shop.hook.damage_and_speed", _status.Damage, _status.Speed)
+                + UiText.Get("shop.hook.range_and_radius", _status.Range, _status.Radius);
             CanBuyHook.Value = !max && _status.Gold >= price;
         }
 
@@ -336,7 +342,7 @@ namespace Game.UI
         {
             if (id == 0)
             {
-                return "Территория";
+                return UiText.Get("match.player.environment");
             }
 
             if (!ReferenceEquals(_match, null))
@@ -360,30 +366,47 @@ namespace Game.UI
                 return;
             }
 
-            string heading = _summary.Winner == MatchWinner.Draw ? "НИЧЬЯ" : $"ПОБЕДА КОМАНДЫ {_summary.Winner}";
+            string heading = UiText.Get("results.heading.team_draw");
+
+            if (_summary.Winner != MatchWinner.Draw)
+            {
+                heading = UiText.Get("results.heading.team_winner", _summary.Winner);
+            }
             if (_match.IsRoom)
             {
-                heading = _summary.WinnerPlayerId == 0 ? "НИЧЬЯ" : $"ПОБЕДИЛ {PlayerName(_summary.WinnerPlayerId)}";
+                heading = UiText.Get("results.heading.room_draw");
+
+                if (_summary.WinnerPlayerId != 0)
+                {
+                    heading = UiText.Get("results.heading.room_winner", PlayerName(_summary.WinnerPlayerId));
+                }
             }
             var text = new StringBuilder(heading);
             if (_match.IsRoom)
             {
-                text.AppendLine("\n\nИгрок · Убийства / Смерти · Попадания\n");
+                text.AppendLine(UiText.Get("results.columns.room_statistics"));
             }
             else
             {
-                text.AppendLine($"\n{_summary.ScoreA} : {_summary.ScoreB}\n\nИгрок · Убийства / Смерти / Помощь · Попадания\n");
+                text.AppendLine(UiText.Get("results.columns.team_statistics", _summary.ScoreA, _summary.ScoreB));
             }
 
             foreach (PlayerMatchStats row in _match.StatRows)
             {
                 if (_match.IsRoom)
                 {
-                    text.AppendLine($"{row.Nickname} · {row.Kills} / {row.Deaths} · {row.HookHits}");
+                    text.AppendLine(UiText.Get("results.player.room_row", row.Nickname, row.Kills, row.Deaths, row.HookHits));
                 }
                 else
                 {
-                    text.AppendLine($"{row.Nickname} ({row.Team}) · {row.Kills} / {row.Deaths} / {row.Assists} · {row.HookHits}");
+                    text.AppendLine(UiText.Get(
+                        "MatchViewModel.format6",
+                        row.Nickname,
+                        row.Team,
+                        row.Kills,
+                        row.Deaths,
+                        row.Assists,
+                        row.HookHits));
                 }
             }
 
@@ -394,14 +417,14 @@ namespace Game.UI
         {
             if (ReferenceEquals(_match, null) || !_match.IsRoom)
             {
-                Score.Value = $"A  {_summary.ScoreA} : {_summary.ScoreB}  B";
+                Score.Value = UiText.Get("hud.score.team_duel", _summary.ScoreA, _summary.ScoreB);
                 return;
             }
 
             var score = new StringBuilder();
             foreach (PlayerMatchStats row in _match.StatRows)
             {
-                score.AppendLine($"{row.Nickname}: {row.Kills}");
+                score.AppendLine(UiText.Get("hud.score.room_player", row.Nickname, row.Kills));
             }
 
             Score.Value = score.ToString();

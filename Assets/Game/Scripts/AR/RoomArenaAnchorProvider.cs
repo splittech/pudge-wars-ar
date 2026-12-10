@@ -1,3 +1,4 @@
+using Game.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -190,7 +191,7 @@ namespace Game.AR
 
         public async UniTask<Pose> AcquireArenaPoseAsync(CancellationToken cancellationToken)
         {
-            Message = "Проверяем AR для сканирования комнаты…";
+            Message = UiText.Get("room.status.checking_ar");
             if (_useAR)
             {
                 if (ARSession.state == ARSessionState.None || ARSession.state == ARSessionState.CheckingAvailability)
@@ -208,7 +209,7 @@ namespace Game.AR
                 if (ARSession.state == ARSessionState.Unsupported || ARSession.state == ARSessionState.NeedsInstall)
                 {
                     Unavailable = true;
-                    Message = "AR недоступен. Для проверки карты выберите плоский режим.";
+                    Message = UiText.Get("room.error.ar_unavailable");
                     await UniTask.WaitUntil(() => false, cancellationToken: cancellationToken);
                 }
 
@@ -274,7 +275,7 @@ namespace Game.AR
             {
                 if (!_raycasts.Raycast(screen, _hits, TrackableType.PlaneWithinPolygon))
                 {
-                    _error = "Поверхность ещё не найдена. Медленно осмотрите её камерой.";
+                    _error = UiText.Get("room.error.surface_not_found");
                     return;
                 }
 
@@ -312,7 +313,7 @@ namespace Game.AR
                 axis.y = 0;
                 if (axis.magnitude < 0.3f || Mathf.Abs(world.y - _origin.y) > 0.15f)
                 {
-                    _error = "Вторая точка должна быть на том же полу, не ближе 30 см.";
+                    _error = UiText.Get("room.error.alignment_points_too_close");
                     return;
                 }
 
@@ -330,7 +331,7 @@ namespace Game.AR
 
                 if (!result.status.IsSuccess())
                 {
-                    _error = "Не удалось создать якорь. Повторите вторую точку.";
+                    _error = UiText.Get("room.error.anchor_creation_failed");
                     return;
                 }
 
@@ -358,7 +359,7 @@ namespace Game.AR
             {
                 if (_useAR && Mathf.Abs(local.y) > 1)
                 {
-                    _error = "Осмотрите комнату. Для ручной границы коснитесь пола, для проверки карты нажмите «Готово».";
+                    _error = UiText.Get("room.hint.scan_or_draw_boundary");
                     return;
                 }
 
@@ -372,7 +373,7 @@ namespace Game.AR
             {
                 if (local.y < 1 || _selectedPlanes.Contains(plane.trackableId))
                 {
-                    _error = "Выберите поверхность мебели выше пола или задайте контур вручную.";
+                    _error = UiText.Get("room.hint.select_furniture_surface");
                     return;
                 }
 
@@ -380,7 +381,7 @@ namespace Game.AR
                 int count = plane.boundary.Length;
                 if (count > RoomArena.MaximumVertices)
                 {
-                    _error = "Слишком сложная поверхность. Задайте контур мебели вручную.";
+                    _error = UiText.Get("room.error.furniture_surface_too_complex");
                     return;
                 }
 
@@ -400,7 +401,7 @@ namespace Game.AR
             {
                 if (_useAR && Mathf.Abs(local.y) > 1.5f)
                 {
-                    _error = "Углы контура отмечаются на полу.";
+                    _error = UiText.Get("room.error.contour_points_require_floor");
                     return;
                 }
 
@@ -416,7 +417,7 @@ namespace Game.AR
         {
             if (_obstacles.Count >= RoomArena.MaximumObstacles)
             {
-                _error = "Достигнут предел 16 препятствий.";
+                _error = UiText.Get("room.error.obstacle_limit_reached");
                 return false;
             }
 
@@ -429,7 +430,7 @@ namespace Game.AR
             catch (ArgumentException)
             {
                 _obstacles.RemoveAt(_obstacles.Count - 1);
-                _error = "Контур мебели пересекается, выходит за комнату или слишком мал. Исправьте точки.";
+                _error = UiText.Get("room.error.invalid_furniture_contour");
                 return false;
             }
         }
@@ -449,7 +450,9 @@ namespace Game.AR
                 if (_stage == 2)
                 {
                     _automaticScan = false;
-                    _stage = 3;
+                    _obstacles.Clear();
+                    Room = new RoomArena(_boundary.ToArray(), _obstacles.ToArray());
+                    _done = true;
                 }
                 else if (_manualMode)
                 {
@@ -467,7 +470,7 @@ namespace Game.AR
             }
             catch (ArgumentException)
             {
-                _error = "Контур комнаты пересекается или слишком мал. Отмените и исправьте последние точки.";
+                _error = UiText.Get("room.error.invalid_boundary");
             }
         }
 
@@ -476,41 +479,41 @@ namespace Game.AR
             string instruction;
             if (_stage == 0)
             {
-                instruction = "Осмотрите пол. Коснитесь первой общей точки — начала координат.";
+                instruction = UiText.Get("room.hint.select_origin");
             }
             else if (_stage == 1)
             {
-                instruction = "Коснитесь второй общей точки на полу — направления +X. Все игроки выбирают те же точки.";
+                instruction = UiText.Get("room.hint.select_direction");
             }
             else if (!_host)
             {
-                instruction = ReceivedRoom == null ? "Ждём карту комнаты от хоста…" : "Проверьте совпадение контуров с комнатой и мебелью. Нажмите «Готово».";
+                instruction = ReceivedRoom == null ? UiText.Get("room.status.waiting_for_host_map") : UiText.Get("room.hint.confirm_received_map");
             }
             else if (_stage == 2)
             {
                 if (_automaticScan)
                 {
-                    instruction = "Медленно осмотрите пол и мебель. Контуры предлагаются автоматически. "
-                        + $"Найдено препятствий: {_obstacles.Count}, пропущено поверхностей: {_skippedFurniture}. "
-                        + "«Готово» — остановить сканирование и проверить карту. Тап по полу — ручная граница. "
-                        + "Найденный участок пола может быть неполным.";
+                    instruction = UiText.Get("room.scan.automatic_contours")
+                        + UiText.Get("room.scan.obstacle_counts", _obstacles.Count, _skippedFurniture)
+                        + UiText.Get("room.hint.confirm_boundary_without_furniture")
+                        + UiText.Get("room.warning.incomplete_floor");
                     if (_boundary.Count == 0)
                     {
-                        instruction = "Нужен найденный участок пола площадью от 1 м² вокруг общей точки. " + instruction;
+                        instruction = UiText.Get("room.hint.minimum_floor_area") + instruction;
                     }
                 }
                 else
                 {
-                    instruction = $"Отметьте по порядку углы комнаты на полу ({_boundary.Count}/64). «Готово» — перейти к мебели.";
+                    instruction = UiText.Get("room.hint.draw_boundary", _boundary.Count);
                 }
             }
             else if (_manualMode)
             {
-                instruction = $"Отметьте контур мебели на полу ({_manual.Count}/64). «Готово» — добавить препятствие.";
+                instruction = UiText.Get("room.hint.draw_furniture_contour", _manual.Count);
             }
             else
             {
-                instruction = $"Осмотрите мебель и коснитесь её найденных поверхностей. Препятствий: {_obstacles.Count}/16. «Готово» — принять карту.";
+                instruction = UiText.Get("room.hint.select_furniture", _obstacles.Count);
             }
 
             Message = string.IsNullOrEmpty(_error) ? instruction : _error + "\n" + instruction;

@@ -1,3 +1,4 @@
+using Game.Localization;
 using System;
 using System.Collections.Generic;
 using Game.Core.Match;
@@ -40,7 +41,7 @@ namespace Game.UI
         public ReactiveProperty<string> Message => _message ??= Property<string>("");
 
         private ReactiveProperty<string> _arenaModeText;
-        public ReactiveProperty<string> ArenaModeText => _arenaModeText ??= Property<string>("Режим: плоский");
+        public ReactiveProperty<string> ArenaModeText => _arenaModeText ??= Property<string>(UiText.Get("menu.mode.initial_flat"));
 
         private ReactiveProperty<bool> _canStart;
         public ReactiveProperty<bool> CanStart => _canStart ??= Property<bool>(true);
@@ -83,24 +84,24 @@ namespace Game.UI
             CanStart.Value = _controller.CanStart;
             CanCancel.Value = _controller.CanCancel;
             HostDisconnected.Value = _controller.HostDisconnected;
-            Message.Value = _controller.Message;
+            Message.Value = UiText.Message(_controller.Message);
             Nickname.Value = _controller.Nickname;
             bool useAR = _useAR?.Invoke() ?? false;
-            ArenaModeText.Value = useAR ? "Режим: AR" : "Режим: плоский";
+            ArenaModeText.Value = useAR ? UiText.Get("menu.mode.ar") : UiText.Get("menu.mode.flat");
             if (_controller.SelectedGameMode == GameMode.RoomFreeForAll)
             {
                 SelectedOption.Value = 2;
-                SelectedGameText.Value = "Комната · каждый за себя. Сканирование пола и мебели, проверка границ перед боем.";
+                SelectedGameText.Value = UiText.Get("menu.description.room_free_for_all");
             }
             else if (useAR)
             {
                 SelectedOption.Value = 1;
-                SelectedGameText.Value = "Командная дуэль на столе в AR. Арена разделена рекой на два берега.";
+                SelectedGameText.Value = UiText.Get("menu.description.table_duel");
             }
             else
             {
                 SelectedOption.Value = 0;
-                SelectedGameText.Value = "Командная дуэль с обычной камерой. Размещение и сканирование не нужны.";
+                SelectedGameText.Value = UiText.Get("menu.description.flat_duel");
             }
 
             IReadOnlyList<LanServer> servers = _controller.Servers;
