@@ -2,7 +2,7 @@ namespace Game.Net
 {
     public enum ActionKind : byte
     {
-        Throw, BuyUpgrade
+        Throw, BuyUpgrade, Harpoon
     }
 
     public readonly struct ActionResult

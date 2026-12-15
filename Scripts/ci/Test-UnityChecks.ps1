@@ -1,0 +1,42 @@
+$ErrorActionPreference = 'Stop'
+$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$global:Lab08BuildCalls = 0
+$global:Lab08Case = ''
+
+# These fixtures test control flow only. They never run Unity or produce a real APK.
+function global:unity {
+    if ($args[0] -eq 'test') {
+        $position = [Array]::IndexOf($args, '--output')
+        $output = $args[$position + 1]
+        $result = '<test-run result="Passed" total="1" failed="0" />'
+        if ($global:Lab08Case -eq 'failed-report') { $result = '<test-run result="Failed" total="1" failed="1" />' }
+        if ($global:Lab08Case -eq 'empty-report') { $result = '<test-run result="Passed" total="0" failed="0" />' }
+        if ($global:Lab08Case -ne 'missing-report') { Set-Content -LiteralPath $output -Value $result }
+        $global:LASTEXITCODE = 0
+        if ($global:Lab08Case -eq 'test-exit') { $global:LASTEXITCODE = 8 }
+    } elseif ($args[0] -eq 'build') {
+        $global:Lab08BuildCalls++
+        $global:LASTEXITCODE = 0
+        if ($global:Lab08Case -eq 'build-exit') { $global:LASTEXITCODE = 6 }
+    } else { throw 'Unexpected fake CLI command' }
+}
+
+try {
+    foreach ($caseName in @('test-exit', 'failed-report', 'empty-report', 'missing-report', 'build-exit', 'success')) {
+        $global:Lab08Case = $caseName
+        $global:Lab08BuildCalls = 0
+        $failed = $false
+        try {
+            & (Join-Path $PSScriptRoot 'Run-UnityChecks.ps1') -SkipRestore -ArtifactDirectory ('Temp/Lab08Gate/' + $caseName)
+        } catch { $failed = $true }
+        $expectFailure = $caseName -ne 'success'
+        $expectBuilds = 0
+        if ($caseName -eq 'build-exit' -or $caseName -eq 'success') { $expectBuilds = 1 }
+        if ($failed -ne $expectFailure -or $global:Lab08BuildCalls -ne $expectBuilds) {
+            throw "CI guard fixture failed: $caseName, failed=$failed, builds=$global:Lab08BuildCalls"
+        }
+        Write-Output "PASS $caseName (fixture; build calls=$global:Lab08BuildCalls)"
+    }
+} finally {
+    Remove-Item Function:\unity -ErrorAction SilentlyContinue
+}

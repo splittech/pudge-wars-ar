@@ -149,19 +149,63 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void Disconnect_BeforeSpawn_ReleasesPendingNicknameAndSlotImmediately()
+        public void Disconnect_BeforeSpawn_ReservesIdentityAndExpiresSlot()
         {
-            // Arrange.
             var roster = new SessionRoster();
-            roster.TryJoin(Request("Alice"), out var original);
-            // Act.
+            roster.TryJoin(Request("Alice"), out SessionPlayer original);
             roster.Disconnect(original, true);
-            AuthCode result = roster.TryJoin(Request("alice"), out var replacement);
-            // Assert.
-            Assert.That(result, Is.EqualTo(AuthCode.Accepted));
-            Assert.That(replacement.Slot, Is.Zero);
+
+            Assert.That(roster.TryJoin(Request("alice"), out _), Is.EqualTo(AuthCode.NicknameTaken));
+            Assert.That(roster.Contains(original), Is.True);
+
+            roster.ExpirePending(original.Deadline);
+
+            Assert.That(roster.TryJoin(Request("alice"), out SessionPlayer replacement), Is.EqualTo(AuthCode.Accepted));
             Assert.That(replacement.Info.SessionPlayerId, Is.Not.EqualTo(original.Info.SessionPlayerId));
-            Assert.That(roster.Contains(original), Is.False);
+        }
+
+        [Test]
+        public void Password_RejectedRequestDoesNotConsumeSlot()
+        {
+            var roster = new SessionRoster();
+            roster.SetPassword("Secret");
+            AuthRequest request = Request("Alice");
+            request.Password = "secret";
+
+            Assert.That(roster.TryJoin(request, out _), Is.EqualTo(AuthCode.InvalidPassword));
+            Assert.That(roster.Players, Is.Empty);
+
+            request.Password = "Secret";
+            Assert.That(roster.TryJoin(request, out _), Is.EqualTo(AuthCode.Accepted));
+        }
+
+        [Test]
+        public void Reconnect_BeforeSpawn_DoesNotRequirePasswordAgain()
+        {
+            var roster = new SessionRoster();
+            roster.SetPassword("Secret");
+            AuthRequest request = Request("Alice");
+            request.Password = "Secret";
+            roster.TryJoin(request, out SessionPlayer original);
+            var tokenProperty = typeof(SessionPlayer).GetProperty(
+                "Token",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            request.ReconnectToken = (string)tokenProperty.GetValue(original);
+            request.Password = string.Empty;
+            roster.Disconnect(original, true);
+
+            Assert.That(roster.TryJoin(request, out SessionPlayer restored), Is.EqualTo(AuthCode.Accepted));
+            Assert.That(restored, Is.SameAs(original));
+            Assert.That(restored.Epoch, Is.EqualTo(2));
+        }
+
+        [TestCase("", true)]
+        [TestCase("Пример", true)]
+        [TestCase("line\nfeed", false)]
+        public void Password_ValidatesCharacters(string password, bool expected)
+        {
+            Assert.That(SessionRoster.IsValidPassword(password), Is.EqualTo(expected));
+            Assert.That(SessionRoster.IsValidPassword(new string('a', 65)), Is.False);
         }
 
         [Test]

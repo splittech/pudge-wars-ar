@@ -22,6 +22,7 @@ namespace Game.UI
             Button("roomObstacle", model.AddObstacle);
             Button("roomUndo", model.Undo);
             Button("roomRealign", model.Realign);
+            Button("recoverAnchor", model.Realign);
         }
     }
 }

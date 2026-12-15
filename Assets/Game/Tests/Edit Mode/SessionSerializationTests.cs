@@ -12,6 +12,24 @@ namespace Game.Tests.EditMode
 {
     public sealed class SessionSerializationTests
     {
+        [Test]
+        public void AuthResponse_StartedRoomRejection_RoundTrips()
+        {
+            using (var writer = NetworkWriterPool.Get())
+            {
+                writer.WriteAuthResponse(new AuthResponse
+                {
+                    ProtocolVersion = NetworkProtocol.ProtocolVersion,
+                    Code = AuthCode.RoomUnavailable
+                });
+                using (var reader = NetworkReaderPool.Get(writer.ToArray()))
+                {
+                    Assert.That(reader.ReadAuthResponse().Code, Is.EqualTo(AuthCode.RoomUnavailable));
+                    Assert.That(reader.Remaining, Is.Zero);
+                }
+            }
+        }
+
         private static byte[] Payload(int kind)
         {
             using var writer = NetworkWriterPool.Get();
@@ -94,7 +112,7 @@ namespace Game.Tests.EditMode
             Assert.That(reader.Remaining, Is.Zero);
         }
 
-        [TestCase(0, 46)]
+        [TestCase(0, 48)]
         [TestCase(1, 21)]
         [TestCase(2, 15)]
         [TestCase(3, 62)]
@@ -107,6 +125,29 @@ namespace Game.Tests.EditMode
             Read(kind, bytes);
             // Assert.
             Assert.That(bytes.Length, Is.EqualTo(expectedBytes));
+        }
+
+        [Test]
+        public void AuthRequest_Password_RoundTripsWithoutEnteringResponse()
+        {
+            using (var writer = NetworkWriterPool.Get())
+            {
+                writer.WriteAuthRequest(new AuthRequest
+                {
+                    ProtocolVersion = NetworkProtocol.ProtocolVersion,
+                    Nickname = "Alice",
+                    Password = new string('я', 64)
+                });
+
+                using (var reader = NetworkReaderPool.Get(writer.ToArray()))
+                {
+                    AuthRequest request = reader.ReadAuthRequest();
+                    Assert.That(request.Password, Is.EqualTo(new string('я', 64)));
+                    Assert.That(reader.Remaining, Is.Zero);
+                }
+            }
+
+            Assert.That(typeof(AuthResponse).GetField("Password"), Is.Null);
         }
 
         [Test]
@@ -130,6 +171,8 @@ namespace Game.Tests.EditMode
         [TestCase(AuthCode.ServerFull)]
         [TestCase(AuthCode.InvalidReconnectToken)]
         [TestCase(AuthCode.ReconnectInUse)]
+        [TestCase(AuthCode.InvalidPassword)]
+        [TestCase(AuthCode.RateLimited)]
         public void ReadAuthResponse_FailureCode_RoundTripsWithoutIdentity(AuthCode code)
         {
             // Arrange.

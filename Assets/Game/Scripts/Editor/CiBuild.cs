@@ -12,6 +12,28 @@ namespace Game.Editor
         private const string DefaultOutput = "Builds/Android/pudge-wars-ar.apk";
         private const string BootScene = "Assets/Game/Scenes/Boot Scene.unity";
 
+        public static void BuildLaboratoryWindows()
+        {
+            const string output = "Builds/LaboratoryGameplay/PudgeLaboratory.exe";
+            string[] scenes = EditorBuildSettings.scenes
+                .Where(scene => scene.enabled)
+                .Select(scene => scene.path)
+                .ToArray();
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                target = BuildTarget.StandaloneWindows64,
+                locationPathName = output,
+                options = BuildOptions.Development | BuildOptions.DetailedBuildReport
+            };
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            if (report == null || report.summary.result != BuildResult.Succeeded || !File.Exists(output))
+            {
+                throw new BuildFailedException("Laboratory gameplay Player build failed.");
+            }
+        }
+
         public static void BuildAndroid()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))

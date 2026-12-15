@@ -1,12 +1,13 @@
 param(
     [switch]$SkipRestore,
-    [switch]$TestsOnly
+    [switch]$TestsOnly,
+    [string]$ArtifactDirectory = 'Artifacts'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $projectPath = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$artifactPath = Join-Path $projectPath 'Artifacts'
+$artifactPath = Join-Path $projectPath $ArtifactDirectory
 New-Item -ItemType Directory -Path $artifactPath -Force | Out-Null
 Push-Location $projectPath
 try {

@@ -35,6 +35,11 @@ namespace Game.App
                         resolver.Resolve<HeroConfig>().ToData(), resolver.Resolve<HookConfig>().ToData(),
                         System.Array.Empty<HeroState>());
                     simulation.ConfigureRules(resolver.Resolve<MatchConfig>().ToData(), resolver.Resolve<EconomyConfig>().ToData());
+                    var manager = NetworkManager.singleton as PudgeNetworkManager;
+                    if (manager?.Experiment != null)
+                    {
+                        simulation.ConfigureHarpoon(manager.Experiment.Weapon, HarpoonConfigData.Default);
+                    }
                     return simulation;
                 }, Lifetime.Scoped);
                 builder.Register<MatchStateSink>(Lifetime.Scoped).AsSelf().As<IMatchStateSink>();
@@ -70,6 +75,7 @@ namespace Game.App
                     resolver.Resolve<InputConfig>(),
                     resolver.Resolve<ArenaConfig>());
                 _placementDocument.ViewModel.Initialize(_placementFlow);
+                _matchDocument.ViewModel.BindRecovery(resolver.Resolve<NetworkSessionController>());
                 _matchDocument.ViewModel.Initialize(
                     resolver.Resolve<HeroConfig>().ToData(),
                     resolver.Resolve<HookConfig>().ToData(),
@@ -77,6 +83,10 @@ namespace Game.App
                     () => SceneUiNavigation.Navigate(this),
                     () => _offlineDriver.ResetSandbox(),
                     TrainingStatus);
+                if (_arenaRoot.GetComponent<HarpoonTraceView>() == null)
+                {
+                    _arenaRoot.gameObject.AddComponent<HarpoonTraceView>();
+                }
             });
         }
 

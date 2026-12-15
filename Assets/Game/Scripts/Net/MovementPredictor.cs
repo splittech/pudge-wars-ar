@@ -13,7 +13,10 @@ namespace Game.Net
         public const float Delta = 1f / 30f;
         private struct Entry
         {
-            public uint Tick; public MovementFrame Frame; public HeroState State; public HeroState[] Obstacles;
+            public uint Tick;
+            public MovementFrame Frame;
+            public HeroState State;
+            public HeroState[] Obstacles;
         }
         private IReadOnlyList<HeroState> _obstacles;
         private readonly Entry[] _history = new Entry[Capacity];
@@ -66,6 +69,7 @@ namespace Game.Net
             get; private set;
         }
         public bool Ready => _initialized;
+        public bool HasErrorSample { get; private set; }
         public bool CanMove => _state.Alive && !_state.IsPulled && !_state.HookActive;
         public bool HookActive => _state.HookActive;
         public bool HasPendingThrow => _state.HasPendingThrow;
@@ -127,6 +131,7 @@ namespace Game.Net
             _isThrowTarget = false;
             _initialized = false;
             Error = 0;
+            HasErrorSample = false;
             Corrections = 0;
             Resyncs = 0;
             Array.Clear(_history, 0, Capacity);
@@ -264,6 +269,7 @@ namespace Game.Net
                 && (_state.Alive != snapshot.Alive || _state.IsPulled != snapshot.IsPulled));
             bool found = _initialized && snapshot.ServerTick <= Tick && Tick - snapshot.ServerTick < Capacity
                 && _history[snapshot.ServerTick % Capacity].Tick == snapshot.ServerTick;
+            HasErrorSample = found && predict;
             Error = found ? math.distance(_history[snapshot.ServerTick % Capacity].State.Pos,
                 new float2(snapshot.Pos.x, snapshot.Pos.y)) : 0;
             if (Error > 0.00001f)

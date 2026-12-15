@@ -6,6 +6,7 @@ namespace Game.Core.Hero
     public struct HeroState
     {
         public uint Id;
+        public uint SpawnId;
         public Team Team;
         public float2 Pos;
         public float2 MoveTarget;

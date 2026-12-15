@@ -88,7 +88,7 @@ namespace Game.AR
         {
             if (_useAR)
             {
-                _tracking.Refresh(_anchor);
+                _tracking.Refresh(_anchor, _done);
             }
         }
 

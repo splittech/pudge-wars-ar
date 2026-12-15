@@ -51,6 +51,14 @@ namespace Game.Core.Match
 
         public void ResetRound()
         {
+            _hitboxHistory.Clear();
+            _harpoonQueue.Clear();
+            _harpoonResults.Clear();
+            foreach (HarpoonController controller in _harpoonControllers.Values)
+            {
+                controller.CooldownEnd = 0;
+                controller.Pending = false;
+            }
             _intents.Clear();
             _damageHistory.Clear();
             _throws.Clear();
@@ -67,6 +75,7 @@ namespace Game.Core.Match
         private void ResetHero(int index, bool resetStatistics)
         {
             ref var hero = ref _heroes[index];
+            uint spawnId = hero.SpawnId + 1;
             if (resetStatistics)
             {
                 uint id = hero.Id;
@@ -93,6 +102,7 @@ namespace Game.Core.Match
                 hero.Pos = points[spawnIndex % points.Count];
             }
             hero.MoveTarget = hero.Pos;
+            hero.SpawnId = spawnId;
             hero.Facing = default;
             InitializeFacing(ref hero);
             hero.Hp = _heroConfig.MaxHp;

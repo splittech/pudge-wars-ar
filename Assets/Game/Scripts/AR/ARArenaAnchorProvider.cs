@@ -70,7 +70,7 @@ namespace Game.AR
 
         public void RefreshTracking()
         {
-            _tracking.Refresh(_anchor);
+            _tracking.Refresh(_anchor, _confirm);
         }
 
         public async UniTask<Pose> AcquireArenaPoseAsync(CancellationToken cancellationToken)

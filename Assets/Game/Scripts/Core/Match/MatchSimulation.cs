@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core.Commands;
+using Game.Core.Combat;
 using Game.Core.Configs;
 using Game.Core.Events;
 using Game.Core.Geometry;
@@ -81,6 +82,7 @@ namespace Game.Core.Match
 
             for (int i = 0; i < heroes.Length; i++)
             {
+                _heroes[i].SpawnId = 1;
                 if (_heroes[i].Id == 0 || !math.all(math.isfinite(_heroes[i].Pos)))
                     throw new ArgumentException("Heroes require unique nonzero IDs and finite positions.");
 
@@ -111,6 +113,7 @@ namespace Game.Core.Match
 
         public void AddHero(HeroState hero)
         {
+            hero.SpawnId = 1;
             if (hero.Id == 0 || Find(hero.Id) >= 0 || !math.all(math.isfinite(hero.Pos)) ||
                 !math.isfinite(hero.Radius) || hero.Radius < 0)
             {
@@ -216,11 +219,23 @@ namespace Game.Core.Match
             _clashes.Clear();
             _damage.Clear();
             _deaths.Clear();
+            _harpoonResults.Clear();
             if (Rules != null)
             {
                 AdvanceRules();
                 if (Rules.Phase != MatchPhase.Playing)
                 {
+                    while (_harpoonQueue.Count > 0)
+                    {
+                        HarpoonRequest request = _harpoonQueue.Dequeue();
+                        _harpoonControllers[request.PlayerId].Pending = false;
+                        _harpoonResults.Add(new Combat.HarpoonResult
+                        {
+                            Request = request,
+                            Reason = "Match is not playing",
+                            ServerTime = Time
+                        });
+                    }
                     ResolveHeroOverlaps();
                     _intents.Clear();
                     Time += dt;
@@ -283,6 +298,7 @@ namespace Game.Core.Match
             Time += dt;
             StepFlyingHooks(dt);
             ApplyTerritoryDamage();
+            StepHarpoons();
             if (Rules != null)
             {
                 ApplyMatchRules();

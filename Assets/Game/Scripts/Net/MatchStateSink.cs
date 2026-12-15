@@ -13,6 +13,13 @@ namespace Game.Net
 
         public void Apply(MatchSimulation simulation)
         {
+            foreach (var result in simulation.HarpoonResults)
+            {
+                if (_heroes.TryGetValue(result.Request.PlayerId, out HeroNet owner) && owner != null)
+                {
+                    owner.PublishHarpoon(result);
+                }
+            }
             for (int i = 0; i < simulation.HeroCount; i++)
             {
                 var state = simulation.GetHero(i);

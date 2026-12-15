@@ -10,6 +10,31 @@ namespace Game.Tests.EditMode
     public sealed class VersionAuthenticatorTests
     {
         [Test]
+        public void AdmissionBudget_RejectsExcessAttemptsUntilWindowExpires()
+        {
+            var owner = new GameObject("Admission budget test");
+            try
+            {
+                var auth = owner.AddComponent<VersionAuthenticator>();
+                var method = typeof(VersionAuthenticator).GetMethod(
+                    "TryAdmit",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+
+                for (int i = 0; i < 16; i++)
+                {
+                    Assert.That(method.Invoke(auth, new object[] { 0d }), Is.EqualTo(true));
+                }
+
+                Assert.That(method.Invoke(auth, new object[] { 9d }), Is.EqualTo(false));
+                Assert.That(method.Invoke(auth, new object[] { 10d }), Is.EqualTo(true));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
         public void Response_AcceptedReconnect_KeepsCredentialOutOfDiagnostics()
         {
             // Arrange.

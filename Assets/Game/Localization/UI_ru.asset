@@ -658,6 +658,106 @@ MonoBehaviour:
     m_Localized: "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0433\u043B\u0430\u0432\u043D\u043E\u0433\u043E \u043C\u0435\u043D\u044E"
     m_Metadata:
       m_Items: []
+  - m_Id: 1292340547589
+    m_Localized: Пароль комнаты (необязательно)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547590
+    m_Localized: Неверный или недопустимый пароль комнаты.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547591
+    m_Localized: Слишком много попыток подключения. Повторите через 10 секунд.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547592
+    m_Localized: Улучшение приобретено.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547593
+    m_Localized: Покупка доступна только во время боя.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547594
+    m_Localized: Неизвестный герой или улучшение.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547595
+    m_Localized: Достигнут максимальный уровень.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547596
+    m_Localized: Недостаточно золота.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547597
+    m_Localized: Действие относится к предыдущему подключению или раунду.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547598
+    m_Localized: Этот запрос уже обработан или устарел.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547599
+    m_Localized: Оружие: обычный крюк (сменить)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547600
+    m_Localized: Оружие: гарпун без компенсации (сменить)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547601
+    m_Localized: Оружие: гарпун с компенсацией (сменить)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547602
+    m_Localized: Выстрел принят сервером.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547603
+    m_Localized: Предыдущий выстрел ещё обрабатывается.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547604
+    m_Localized: Выстрел сейчас недоступен.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547605
+    m_Localized: Гарпун перезаряжается.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547606
+    m_Localized: Недопустимое время или направление выстрела.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547607
+    m_Localized: История для выстрела недоступна.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547608
+    m_Localized: Подключиться повторно
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547609
+    m_Localized: 'Найти игру'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547610
+    m_Localized: 'Автозаполнение ботами: включено (30 с)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547611
+    m_Localized: 'Автозаполнение ботами: выключено'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547612
+    m_Localized: 'Подходящих комнат нет. Создайте свою игру.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547613
+    m_Localized: Комната уже начала матч. Найдите другую игру.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

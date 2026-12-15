@@ -47,6 +47,19 @@ namespace Game.Localization
         {
             return message switch
             {
+                "Match is not playing" => "shop.purchase.not_playing",
+                "Unknown hero or upgrade" => "shop.purchase.unknown",
+                "Maximum upgrade level" => "shop.purchase.maximum",
+                "Not enough gold" => "shop.purchase.insufficient_gold",
+                "Stale session epoch" => "network.action.stale_epoch",
+                "Stale request ID" => "network.action.stale_request",
+                "Harpoon request already pending" => "lab.harpoon.pending",
+                "Harpoon is unavailable" => "lab.harpoon.unavailable",
+                "Harpoon cooldown is active" => "lab.harpoon.cooldown",
+                "Invalid harpoon time or direction" => "lab.harpoon.invalid",
+                "Harpoon history is unavailable" => "lab.harpoon.history",
+                "No matching room. Create your own game." => "network.search.no_room",
+                "Room has already started. Find another game." => "network.room.unavailable",
                 "Creating game..." => "network.status.creating_game",
                 "Connecting..." => "network.status.connecting",
                 "Connected. Loading arena..." => "network.status.connected_loading_arena",
@@ -65,6 +78,8 @@ namespace Game.Localization
                 "Game is full (4 occupied or reserved slots)." => "network.error.game_full",
                 "Reconnect token is invalid or expired." => "network.error.invalid_reconnect_token",
                 "Previous connection is still active. Wait for its timeout, then retry." => "network.error.previous_connection_active",
+                "Too many connection attempts. Retry in 10 seconds." => "network.error.connection_rate_limited",
+                "Room password is incorrect or invalid." => "network.validation.invalid_room_password",
                 "Authentication rejected." => "network.error.authentication_rejected",
                 "Карта комнаты повреждена или превышает ограничения." => "room.error.corrupt_map",
                 "Карту может отправить только хост во время размещения." => "room.error.host_submission_required",

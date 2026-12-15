@@ -18,6 +18,11 @@ namespace Game.UI
             Element<VisualElement>("worldBars").Clear();
             _bars.Clear();
             MatchViewModel model = ViewModel;
+            Visible("recovery", model.RecoveryVisible);
+            Text("recoveryMessage", model.RecoveryMessage);
+            Enabled("retryConnection", model.CanRetry);
+            Button("retryConnection", model.RetryConnection);
+            Button("leaveRecovery", model.LeaveRecovery);
             Visible("trainingPanel", model.TrainingVisible);
             Visible("lobby", model.LobbyVisible);
             Observe(model.LobbyVisible, visible =>
@@ -39,6 +44,10 @@ namespace Game.UI
             Visible("selectB", model.TeamControlsVisible);
             Text("ready", model.ReadyText);
             Text("gold", model.Gold);
+            Text("actionFeedback", model.ActionFeedback);
+            Text("laboratoryWeapon", model.LaboratoryWeaponText);
+            Visible("laboratoryWeapon", model.LaboratoryControlsVisible);
+            Button("laboratoryWeapon", model.CycleLaboratoryWeapon);
             Text("statistics", model.Statistics);
             VisualElement cooldown = Element<VisualElement>("cooldown");
             cooldown.generateVisualContent -= DrawCooldown;
@@ -58,6 +67,9 @@ namespace Game.UI
             Visible("addBot", model.BotControlsVisible);
             Visible("removeBot", model.BotControlsVisible);
             Button("addBot", model.AddBot);
+            Text("autoFill", model.AutoFillText);
+            Visible("autoFill", model.BotControlsVisible);
+            Button("autoFill", model.ToggleAutoFill);
             Button("removeBot", model.RemoveBot);
             Button("start", model.StartMatch);
             Button("rematch", model.Rematch);

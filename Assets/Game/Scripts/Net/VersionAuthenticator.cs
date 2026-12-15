@@ -24,9 +24,12 @@ namespace Game.Net
         private readonly HashSet<NetworkConnectionToClient> _pending = new();
         private SessionRoster _roster = new();
         private bool _requestSent;
+        private double _admissionWindow;
+        private int _admissionAttempts;
         private string _reconnectToken;
         private string _reconnectAddress;
         private string _reconnectNickname;
+        public bool HasReconnect => !string.IsNullOrEmpty(_reconnectToken);
         public void ClearReconnect()
         {
             _reconnectToken = null;
@@ -34,16 +37,30 @@ namespace Game.Net
             _reconnectNickname = null;
         }
         public string Nickname { get; set; } = "Player-" + Guid.NewGuid().ToString("N").Substring(0, 6);
+        public string Password { get; set; } = string.Empty;
         public AuthResponse LastResponse
         {
             get; private set;
         }
         public event Action<string> Rejected;
 
-        public void Configure(SessionRoster roster) => _roster = roster ?? throw new ArgumentNullException(nameof(roster));
+        public void Configure(SessionRoster roster)
+        {
+            _roster = roster ?? throw new ArgumentNullException(nameof(roster));
+        }
+
+        private void Update()
+        {
+            if (NetworkServer.active)
+            {
+                _roster.ExpirePending(NetworkTime.time);
+            }
+        }
 
         public override void OnStartServer()
         {
+            _admissionWindow = NetworkTime.time;
+            _admissionAttempts = 0;
             NetworkServer.RegisterHandler<AuthRequest>(OnRequest, false);
             NetworkServer.RegisterHandler<VersionAuthRequest>(OnVersionProbe, false);
         }
@@ -71,7 +88,22 @@ namespace Game.Net
                 return;
             }
 
-            AuthCode code = _roster.TryJoin(request, out SessionPlayer player);
+            SessionPlayer player = null;
+            AuthCode code = AuthCode.RateLimited;
+            if (TryAdmit(NetworkTime.time))
+            {
+                bool newRoomJoin = string.IsNullOrEmpty(request.ReconnectToken)
+                    && GetComponent<PudgeNetworkManager>()?.HostedGameMode == Game.Core.Match.GameMode.RoomFreeForAll;
+                if (newRoomJoin && MatchStateNet.Active != null
+                    && MatchStateNet.Active.Summary.Phase != Game.Core.Match.MatchPhase.Lobby)
+                {
+                    code = AuthCode.RoomUnavailable;
+                }
+                else
+                {
+                    code = _roster.TryJoin(request, out player);
+                }
+            }
             var response = new AuthResponse
             {
                 ProtocolVersion = NetworkProtocol.ProtocolVersion,
@@ -93,6 +125,23 @@ namespace Game.Net
                 connection.Send(response);
                 StartCoroutine(RejectLater(connection));
             }
+        }
+
+        private bool TryAdmit(double now)
+        {
+            if (now >= _admissionWindow + 10)
+            {
+                _admissionWindow = now;
+                _admissionAttempts = 0;
+            }
+
+            if (_admissionAttempts >= 16)
+            {
+                return false;
+            }
+
+            _admissionAttempts++;
+            return true;
         }
 
         private void OnVersionProbe(NetworkConnectionToClient connection, VersionAuthRequest request)
@@ -121,7 +170,7 @@ namespace Game.Net
 
         private IEnumerator RejectLater(NetworkConnectionToClient connection)
         {
-            yield return new WaitForSecondsRealtime(1f);
+            yield return new WaitForSecondsRealtime(2f);
             ServerReject(connection);
         }
 
@@ -161,6 +210,7 @@ namespace Game.Net
             {
                 ProtocolVersion = NetworkProtocol.ProtocolVersion,
                 Nickname = Nickname,
+                Password = Password,
                 ReconnectToken = NetworkManager.singleton.networkAddress == _reconnectAddress
                     && string.Equals(Nickname, _reconnectNickname, StringComparison.OrdinalIgnoreCase) ? _reconnectToken : null
             });
@@ -207,6 +257,9 @@ namespace Game.Net
 
             return response.Code switch
             {
+                AuthCode.RateLimited => "Too many connection attempts. Retry in 10 seconds.",
+                AuthCode.RoomUnavailable => "Room has already started. Find another game.",
+                AuthCode.InvalidPassword => "Room password is incorrect or invalid.",
                 AuthCode.InvalidNickname => "Nickname must contain 2-16 characters, without control characters.",
                 AuthCode.NicknameTaken => "Nickname is already in use or reserved. Choose another name.",
                 AuthCode.ServerFull => "Game is full (4 occupied or reserved slots).",

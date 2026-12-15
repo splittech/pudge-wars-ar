@@ -19,7 +19,7 @@ Workflow: `.github/workflows/build.yml`. Запускается на push в `re
 
 ## Активация облачного раннера
 
-Используется экспериментальный импорт Personal `.ulf` отдельным запуском Unity Editor. Тесты и Android-сборка остаются на официальном Unity CLI. Этот способ ещё не проверен на реальном GitHub runner и не гарантирует переносимость локальной лицензии. Он основан на идее [активации Personal из документации GameCI](https://game.ci/docs/github/activation/), но GameCI Actions и Docker в этом workflow не используются.
+Используется экспериментальный импорт Personal `.ulf` отдельным запуском Unity Editor. Тесты и Android-сборка остаются на официальном Unity CLI. Проверка 12.12.2026: последний реальный run завершился ошибкой Activate Personal license (experimental); успешная активация не подтверждена. Переносимость локальной лицензии не гарантируется. Он основан на идее [активации Personal из документации GameCI](https://game.ci/docs/github/activation/), но GameCI Actions и Docker в этом workflow не используются.
 
 ### Что сделать перед первым запуском
 
@@ -55,3 +55,11 @@ Artifact `android-<run_id>-<attempt>` хранит XML, логи, `build-metadat
 После настройки лицензии выполнить успешный workflow, скачать artifact и проверить установку APK. В отдельной тестовой ветке проверить падение теста и сборки: job должен завершиться ошибкой, APK после неуспешных тестов отсутствовать, доступные отчёты сохраняться. Эти реальные GitHub-прогоны пока не выполнены; локальная проверка их не заменяет. ARCore и LAN/Wi-Fi остаются ручной приёмкой.
 
 Локальная проверка 30.11.2026: NuGet restore прошёл; EditMode 569/569 Passed; `unity build --target Android --execute-method Game.Editor.CiBuild.BuildAndroid` завершился с кодом 0 и создал APK 96 644 549 байт с `lib/arm64-v8a/libil2cpp.so`. Actionlint 1.7.12 проверил workflow без ошибок (без дополнительных shellcheck/pyflakes). Проверка обработки отчётов с подменой внешнего CLI подтвердила отказ при Failed, пустом или отсутствующем NUnit XML. В логе локальной сборки есть предупреждение о проверке подписи LicensingClient; оно не помешало успешной сборке.
+
+## Проверка ЛР 8, 12.12.2026
+
+EditMode: 650/650 Passed; actionlint 1.7.12: exit 0 (без shellcheck/pyflakes). Шесть fixtures Scripts/ci/Test-UnityChecks.ps1 проверяют запрет сборки после неуспешных тестов и сохранение ошибки build. Это локальная подмена CLI; реальные негативные GitHub-прогоны ещё открыты.
+
+Read-only API подтвердил доступность workflow и имена трёх секретов. Последний [run 46477228969](https://github.com/splittech/pudge-wars-ar/actions/runs/46477228969) остановился на активации лицензии. Значения секретов не читались и не менялись. Метаданные теперь записываются перед активацией. Подробные доказательства и локальные артефакты: [Lab08](Reports/Labs/Lab08/README.md).
+
+Финальная локальная Android-сборка ЛР 8: exit 0, IL2CPP ARM64 Development APK 80 324 257 байт, apksigner verify Passed (v2), SHA256 4434F1ECEE653CE9A8DDC9B3547A7F8E25380DB42CD70A93FD269F34C20518C3. [Manifest](Reports/Labs/Lab08/raw/build-manifest.json). adb devices -l пуст; установка не проверена. Локальное предупреждение LicensingClient has failed validation не помешало build и не заменяет облачную активацию.

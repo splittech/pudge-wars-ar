@@ -94,7 +94,11 @@ namespace Game.App
 
                 _text += $"\nPred {prediction} <color={color}>err {movement.Error:0.000}</color>"
                     + $" c/s {corrections:0} h {movement.HistorySize} ack {movement.AckSequence}/t{movement.LastServerTick}"
-                    + $" send/snap {sent:0}/{received:0}";
+                    + $" actual send/snap {sent:0}/{received:0} target {hero.MovementSendRate}/{hero.MovementSnapshotRate}";
+                if (NetworkManager.singleton is PudgeNetworkManager manager && manager.Experiment != null)
+                {
+                    _text += $" | configured RTT {manager.Experiment.RttMs} ms loss {manager.Experiment.LossPercent}%";
+                }
                 _lastCorrections = movement.Corrections;
                 _lastPackets = hero.MovementPackets;
                 _lastSnapshots = hero.MovementSnapshots;

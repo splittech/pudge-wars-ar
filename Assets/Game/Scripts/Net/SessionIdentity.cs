@@ -10,7 +10,7 @@ namespace Game.Net
 {
     public enum AuthCode : byte
     {
-        Accepted, IncompatibleVersion, InvalidNickname, NicknameTaken, ServerFull, InvalidReconnectToken, ReconnectInUse
+        Accepted, IncompatibleVersion, InvalidNickname, NicknameTaken, ServerFull, InvalidReconnectToken, ReconnectInUse, InvalidPassword, RateLimited, RoomUnavailable
     }
 
     public struct AuthRequest : NetworkMessage
@@ -18,6 +18,7 @@ namespace Game.Net
         public int ProtocolVersion;
         public string Nickname;
         public string ReconnectToken;
+        public string Password;
     }
 
     public struct AuthResponse : NetworkMessage
@@ -126,6 +127,56 @@ namespace Game.Net
         private readonly SessionPlayer[] _slots = new SessionPlayer[4];
         private readonly List<PlayerInfo> _players = new(4);
         private uint _nextId = 1;
+        private string _passwordHash;
+        public bool HasPassword => _passwordHash != null;
+
+        public static bool IsValidPassword(string password)
+        {
+            if (password == null || password.Length > 64)
+            {
+                return false;
+            }
+
+            foreach (char character in password)
+            {
+                if (char.IsControl(character) || char.IsSurrogate(character))
+                {
+                    return false;
+                }
+            }
+
+            return Encoding.UTF8.GetByteCount(password) <= 192;
+        }
+
+        public void SetPassword(string password)
+        {
+            if (!IsValidPassword(password))
+            {
+                throw new ArgumentException("Invalid room password.", nameof(password));
+            }
+
+            _passwordHash = password.Length == 0 ? null : HashPassword(password);
+        }
+
+        public void ExpirePending(double now)
+        {
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                SessionPlayer player = _slots[i];
+                if (player != null && !player.HasHero && !player.Info.Connected && now >= player.Deadline)
+                {
+                    Remove(player.Info.SessionPlayerId);
+                }
+            }
+        }
+
+        private static string HashPassword(string password)
+        {
+            using (var hash = SHA256.Create())
+            {
+                return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(password)));
+            }
+        }
         public IReadOnlyList<PlayerInfo> Players => _players;
         public event Action Changed;
 
@@ -228,6 +279,7 @@ namespace Game.Net
         public AuthCode TryJoin(AuthRequest request, out SessionPlayer player)
         {
             player = null;
+            ExpirePending(NetworkTime.time);
             if (request.ProtocolVersion != NetworkProtocol.ProtocolVersion)
             {
                 return AuthCode.IncompatibleVersion;
@@ -243,7 +295,7 @@ namespace Game.Net
                 foreach (var reserved in _slots)
                 {
                     if (reserved == null || (reserved.Token != request.ReconnectToken && reserved.PreviousToken != request.ReconnectToken)
-                        || !reserved.HasHero || reserved.Epoch == uint.MaxValue
+                        || reserved.Epoch == uint.MaxValue
                         || !string.Equals(reserved.Info.Nickname, nickname, StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
@@ -272,6 +324,12 @@ namespace Game.Net
                 }
                 return AuthCode.InvalidReconnectToken;
             }
+            string password = request.Password ?? string.Empty;
+            if (!IsValidPassword(password) || (_passwordHash != null && _passwordHash != HashPassword(password)))
+            {
+                return AuthCode.InvalidPassword;
+            }
+
             foreach (var occupied in _slots)
             {
                 if (occupied != null && string.Equals(occupied.Info.Nickname, nickname, StringComparison.OrdinalIgnoreCase))
@@ -342,7 +400,7 @@ namespace Game.Net
                 return;
             }
 
-            if (!reserve || !player.HasHero)
+            if (!reserve)
             {
                 Remove(player.Info.SessionPlayerId);
                 return;

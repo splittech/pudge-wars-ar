@@ -15,6 +15,24 @@ namespace Game.Net
         public ReadOnlyReactiveProperty<HeroStatus> Status => _statusProperty;
         public HeroStatus CurrentStatus => _status;
         public IMatchActions MatchActions => this;
+        public System.Action ToggleAutoFillAction => ToggleAutoFill;
+
+        private void ToggleAutoFill()
+        {
+            if (isLocalPlayer)
+            {
+                CmdToggleAutoFill();
+            }
+        }
+
+        [Command]
+        private void CmdToggleAutoFill()
+        {
+            if (OwnsHero(connectionToClient))
+            {
+                MatchStateNet.Active?.ToggleAutoFill(connectionToClient == NetworkServer.localConnection);
+            }
+        }
         public static HeroNet Local => NetworkClient.localPlayer == null ? null : NetworkClient.localPlayer.GetComponent<HeroNet>();
         public bool CanAct => MatchStateNet.Active == null || MatchStateNet.Active.Summary.Phase == MatchPhase.Playing;
         public double NetworkNow => NetworkTime.time;

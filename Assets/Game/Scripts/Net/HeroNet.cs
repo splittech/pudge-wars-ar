@@ -137,6 +137,8 @@ namespace Game.Net
 
         private void ResetMovement()
         {
+            _experimentStart = double.NaN;
+            _experimentRoute.Reset();
             _movement.Reset(_sessionEpoch, Game.Core.Geometry.ArenaBounds.ForTeam(_arena, _team, _heroRadius));
             _movementBatch = default;
             _movementVisualOffset = Vector2.zero;
@@ -154,6 +156,8 @@ namespace Game.Net
             {
                 return;
             }
+
+            UpdateExperimentRoute();
 
             if (!CanAct)
             {
@@ -368,7 +372,7 @@ namespace Game.Net
         public Observable<ActionResult> ActionResults => _actionResults;
         public bool Alive => _alive;
         public bool IsPulled => _isPulled;
-        public double HookCooldownEnd => _hookCooldownEnd;
+        public double HookCooldownEnd => _harpoonMode == Game.Core.Combat.HarpoonMode.Projectile ? _hookCooldownEnd : _harpoonCooldownEnd;
         public bool IsLocalHero => isLocalPlayer;
         public bool IsClientView => isClient;
         public double SynchronizedTime => NetworkTime.time;
@@ -397,6 +401,7 @@ namespace Game.Net
 
         public override void OnStartLocalPlayer()
         {
+            ConfigureExperiment();
             _prediction.Reset(_sessionEpoch);
             ResetMovement();
             _localCommands.Bind(this);
@@ -449,6 +454,11 @@ namespace Game.Net
 
         public void ThrowHook(float2 direction)
         {
+            if (_harpoonMode != Game.Core.Combat.HarpoonMode.Projectile)
+            {
+                ThrowHarpoon(direction);
+                return;
+            }
             if (!isLocalPlayer || !NetworkClient.ready || !CanAct || !_alive || _isPulled
                 || _hookState.Phase != Game.Core.Hook.HookPhase.Idle
                 || NetworkTime.time < _hookCooldownEnd)
@@ -533,6 +543,11 @@ namespace Game.Net
                 LogRejected("Throw", "Sender does not own hero");
                 return;
             }
+            if (_serverCommands.Simulation.HarpoonMode != Game.Core.Combat.HarpoonMode.Projectile)
+            {
+                TargetActionResult(sender, ActionKind.Throw, requestId, epoch, false, "Harpoon is unavailable");
+                return;
+            }
             if (!_requestSequence.TryConsume(requestId, epoch, out string reason))
             {
                 LogRejected("Throw", reason);
@@ -599,6 +614,7 @@ namespace Game.Net
 
         private void OnSessionEpochChanged(uint previous, uint current)
         {
+            _nextHarpoonRequest = 0;
             _prediction.Reset(current);
             if (isLocalPlayer)
             {
@@ -648,6 +664,7 @@ namespace Game.Net
 
         internal void RestoreSession(uint epoch)
         {
+            _serverCommands?.Simulation.SetHarpoonEpoch(_sessionPlayerId, epoch);
             _sessionEpoch = epoch;
             _serverHookEpoch = epoch;
             _serverHookRequestId = 0;
@@ -659,6 +676,9 @@ namespace Game.Net
 
         public override void OnStartServer()
         {
+            ConfigureExperiment();
+            _serverCommands.Simulation.SetHarpoonEpoch(_sessionPlayerId, _sessionEpoch);
+            _harpoonMode = _serverCommands.Simulation.HarpoonMode;
             RequireDependencies();
             _serverCommands.ThrowCompleted += OnThrowCompleted;
         }
@@ -667,6 +687,11 @@ namespace Game.Net
 
         internal void ApplyServerState(HeroState state)
         {
+            if (_serverCommands != null)
+            {
+                _harpoonMode = _serverCommands.Simulation.HarpoonMode;
+                _harpoonCooldownEnd = _serverCommands.Simulation.HarpoonCooldown(state.Id);
+            }
             _movementServerState = state;
             _team = state.Team;
             _status = HeroStatus.From(state);

@@ -1,6 +1,11 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:Style src="Interface.uss" />
   <ui:VisualElement name="matchScreen" class="screen match-screen" picking-mode="Ignore">
+    <ui:VisualElement name="recovery" class="panel hidden">
+      <ui:Label name="recoveryMessage" />
+      <ui:Button name="retryConnection"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="network.recovery.retry" /></Bindings></ui:Button>
+      <ui:Button name="leaveRecovery"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="match.action.return_to_menu" /></Bindings></ui:Button>
+    </ui:VisualElement>
     <ui:VisualElement name="worldBars" class="world-layer" picking-mode="Ignore" />
     <ui:ScrollView name="lobby" class="panel lobby-panel hidden" horizontal-scroller-visibility="Hidden">
       <ui:Label name="gameMode" class="subtitle" ></ui:Label>
@@ -17,6 +22,8 @@
       <ui:Button name="removeBot" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.remove_bot" /></Bindings></ui:Button>
       <ui:Button name="ready" ></ui:Button>
       <ui:Button name="start" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.start_match" /></Bindings></ui:Button>
+      <ui:Button name="laboratoryWeapon" class="hidden" />
+      <ui:Button name="autoFill" class="hidden" />
       <ui:Button name="lobbyLeave" class="lobby-leave" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="lobby.action.return_to_menu" /></Bindings></ui:Button>
     </ui:ScrollView>
     <ui:VisualElement name="hud" class="hud hidden" picking-mode="Ignore">
@@ -34,6 +41,7 @@
         </ui:VisualElement>
         <ui:Button name="buyHook" class="compact-upgrade" />
         <ui:Label name="hookStats" class="hidden" />
+        <ui:Label name="actionFeedback" picking-mode="Ignore" />
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />

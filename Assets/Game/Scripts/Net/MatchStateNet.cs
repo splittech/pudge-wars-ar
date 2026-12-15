@@ -133,6 +133,7 @@ namespace Game.Net
         {
             if (isServer)
             {
+                AdvanceAutoFill(NetworkTime.time);
                 AdvancePlacement(NetworkTime.time);
                 Publish();
             }

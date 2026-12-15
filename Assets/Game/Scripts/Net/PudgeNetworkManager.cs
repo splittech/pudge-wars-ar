@@ -20,6 +20,14 @@ namespace Game.Net
         private bool _playerRequested;
         private bool _stoppingServer;
         private bool _leavingSession;
+        public bool IsRecoveringSession { get; private set; }
+
+        public void ExitRecovery()
+        {
+            IsRecoveringSession = false;
+            StopSession();
+            RequestOfflineScene();
+        }
 
         public bool IsChangingScene
         {
@@ -32,6 +40,7 @@ namespace Game.Net
             get; private set;
         }
         public SessionRoster Roster { get; } = new();
+        public NetworkExperimentSettings Experiment { get; private set; }
         public GameMode HostedGameMode { get; private set; }
         public event Action ClientConnected;
         public event Action<bool> SessionEnded;
@@ -68,6 +77,7 @@ namespace Game.Net
             authenticator = versionAuthenticator;
             versionAuthenticator.Configure(Roster);
             versionAuthenticator.Rejected += reason => ClientConnectionError?.Invoke(reason);
+            ConfigureExperimentTransport();
             base.Awake();
             Discovery = GetComponent<LanDiscovery>();
             if (Discovery == null)
@@ -87,6 +97,43 @@ namespace Game.Net
         {
             _sceneLoader = sceneLoader;
             onlineScene = sceneLoader.OnlineScenePath;
+        }
+
+        private void ConfigureExperimentTransport()
+        {
+            if (!Debug.isDebugBuild)
+            {
+                return;
+            }
+
+            Experiment = NetworkExperimentSettings.Parse(Environment.GetCommandLineArgs());
+            if (Experiment == null)
+            {
+                return;
+            }
+
+            Transport underlying = transport;
+            if (underlying == null)
+            {
+                underlying = GetComponent<Transport>();
+            }
+
+            var simulation = underlying as LatencySimulation;
+            if (simulation == null)
+            {
+                var container = new GameObject("Laboratory latency transport");
+                container.SetActive(false);
+                container.transform.SetParent(transform, false);
+                simulation = container.AddComponent<LatencySimulation>();
+                simulation.wrap = underlying;
+                container.SetActive(true);
+            }
+
+            simulation.latency = Experiment.RttMs / 2f;
+            simulation.jitter = 0;
+            simulation.unreliableLoss = Experiment.LossPercent;
+            simulation.unreliableScramble = 0;
+            transport = simulation;
         }
 
         [BoxGroup("Session", -10)]
@@ -209,6 +256,7 @@ namespace Game.Net
 
         public override void OnStartClient()
         {
+            _matchFactory?.RegisterClientPrefabs();
             _stoppingServer = false;
             base.OnStartClient();
             // Also handles the normal SceneMessage sent to late joiners during authentication.
@@ -352,6 +400,11 @@ namespace Game.Net
         private void OnLeaveSession(NetworkConnectionToClient connection, LeaveSessionMessage message)
         {
             _matchFactory?.DisconnectPlayer(connection, false);
+            if (connection.authenticationData is SessionPlayer player)
+            {
+                Roster.Disconnect(player, false);
+            }
+
             connection.Disconnect();
         }
 
@@ -377,6 +430,13 @@ namespace Game.Net
             }
 
             networkSceneName = message.sceneName;
+            if (IsRecoveringSession && _matchFactory != null)
+            {
+                IsRecoveringSession = false;
+                NetworkClient.isLoadingScene = false;
+                FinishLoadScene();
+                return;
+            }
             NetworkClient.isLoadingScene = true;
             RequestScene(message.sceneName);
         }
@@ -400,8 +460,13 @@ namespace Game.Net
             _playerRequested = false;
             base.OnStopClient();
             // StopHost calls StopClient before StopServer; the server requests the return.
-            if (!NetworkServer.active)
+            if (!expected && _matchFactory != null && !NetworkServer.active)
             {
+                IsRecoveringSession = true;
+            }
+            else if (!NetworkServer.active)
+            {
+                IsRecoveringSession = false;
                 RequestOfflineScene();
             }
 

@@ -30,6 +30,38 @@ namespace Game.UI
         private IDisposable _heroSubscriptions;
         private IDisposable _matchSubscriptions;
         private bool _initialized;
+        private ReactiveProperty<string> _autoFillText;
+        public ReactiveProperty<string> AutoFillText => _autoFillText ??= Property<string>(string.Empty);
+
+        public void ToggleAutoFill()
+        {
+            if (!ReferenceEquals(_hero, null))
+            {
+                _hero.ToggleAutoFillAction.Invoke();
+            }
+        }
+        private NetworkSessionController _recovery;
+        private ReactiveProperty<bool> _recoveryVisible;
+        public ReactiveProperty<bool> RecoveryVisible => _recoveryVisible ??= Property<bool>(false);
+        private ReactiveProperty<bool> _canRetry;
+        public ReactiveProperty<bool> CanRetry => _canRetry ??= Property<bool>(false);
+        private ReactiveProperty<string> _recoveryMessage;
+        public ReactiveProperty<string> RecoveryMessage => _recoveryMessage ??= Property<string>(string.Empty);
+
+        public void BindRecovery(NetworkSessionController controller)
+        {
+            _recovery = controller;
+        }
+
+        public void RetryConnection()
+        {
+            _recovery?.RetryConnection();
+        }
+
+        public void LeaveRecovery()
+        {
+            _recovery?.LeaveRecovery();
+        }
         private ReactiveProperty<string> _modeText;
         public ReactiveProperty<string> ModeText => _modeText ??= Property<string>(UiText.Get("match.mode.initial_team_duel"));
         private ReactiveProperty<bool> _teamControlsVisible;
@@ -89,6 +121,21 @@ namespace Game.UI
         private ReactiveProperty<string> _gold;
         public ReactiveProperty<string> Gold => _gold ??= Property<string>("");
 
+        private ReactiveProperty<string> _actionFeedback;
+        public ReactiveProperty<string> ActionFeedback => _actionFeedback ??= Property<string>(string.Empty);
+        private ReactiveProperty<string> _laboratoryWeaponText;
+        public ReactiveProperty<string> LaboratoryWeaponText => _laboratoryWeaponText ??= Property<string>(string.Empty);
+        private ReactiveProperty<bool> _laboratoryControlsVisible;
+        public ReactiveProperty<bool> LaboratoryControlsVisible => _laboratoryControlsVisible ??= Property<bool>(false);
+
+        public void CycleLaboratoryWeapon()
+        {
+            if (!ReferenceEquals(_hero, null))
+            {
+                _hero.LaboratoryWeaponCycle.Invoke();
+            }
+        }
+
         private ReactiveProperty<string> _statistics;
         public ReactiveProperty<string> Statistics => _statistics ??= Property<string>("");
 
@@ -137,8 +184,26 @@ namespace Game.UI
             }
 
             Bind();
+            bool autoFill = !ReferenceEquals(_match, null) && _match.AutoFillEnabled;
+            string autoFillKey = autoFill ? "lobby.autofill.on" : "lobby.autofill.off";
+            AutoFillText.Value = UiText.Get(autoFillKey);
+            RecoveryVisible.Value = _recovery?.IsRecovering == true;
+            CanRetry.Value = _recovery?.CanRetry == true;
+            RecoveryMessage.Value = UiText.Message(_recovery?.Message ?? string.Empty);
+            LaboratoryControlsVisible.Value = !ReferenceEquals(_hero, null) && _hero.CanSelectLaboratoryWeapon;
+            string weaponKey = "lab.weapon.projectile";
+            if (!ReferenceEquals(_hero, null) && _hero.LaboratoryWeapon == Game.Core.Combat.HarpoonMode.Instant)
+            {
+                weaponKey = "lab.weapon.instant";
+            }
+            else if (!ReferenceEquals(_hero, null) && _hero.LaboratoryWeapon == Game.Core.Combat.HarpoonMode.Rewind)
+            {
+                weaponKey = "lab.weapon.rewind";
+            }
+
+            LaboratoryWeaponText.Value = UiText.Get(weaponKey);
             bool network = !ReferenceEquals(_match, null);
-            TrainingVisible.Value = !network;
+            TrainingVisible.Value = !network && !RecoveryVisible.Value;
             LobbyVisible.Value = network && _summary.Phase == MatchPhase.Lobby;
             ResultsVisible.Value = network && _summary.Phase == MatchPhase.Results;
             HudVisible.Value = network && (_summary.Phase == MatchPhase.Playing || _summary.Phase == MatchPhase.Countdown);
@@ -200,6 +265,8 @@ namespace Game.UI
                                 Feed.Value = string.Empty;
                             }
                             _summary = value;
+                            ActionFeedback.Value = string.Empty;
+                            RenderShop();
                             RenderScore();
                             RenderLobby();
                             RenderResults();
@@ -230,6 +297,7 @@ namespace Game.UI
             _heroSubscriptions?.Dispose();
             _heroSubscriptions = null;
             _hero = HeroNet.Local;
+            ActionFeedback.Value = string.Empty;
             if (!ReferenceEquals(_hero, null))
             {
                 _heroSubscriptions = Disposable.Combine(
@@ -238,7 +306,8 @@ namespace Game.UI
                     {
                         _status = value;
                         RenderShop();
-                    }));
+                    }),
+                    _hero.ActionResults.Subscribe(ShowActionResult));
             }
 
             RenderLobby();
@@ -318,6 +387,24 @@ namespace Game.UI
             return false;
         }
 
+        private void ShowActionResult(ActionResult result)
+        {
+            if (result.Kind != ActionKind.BuyUpgrade && result.Kind != ActionKind.Harpoon)
+            {
+                return;
+            }
+
+            if (result.Accepted)
+            {
+                string key = result.Kind == ActionKind.BuyUpgrade ? "shop.purchase.accepted" : "lab.harpoon.accepted";
+                ActionFeedback.Value = UiText.Get(key);
+            }
+            else
+            {
+                ActionFeedback.Value = UiText.Message(result.Reason);
+            }
+        }
+
         private void RenderShop()
         {
             Gold.Value = UiText.Get("hud.gold.balance", _status.Gold);
@@ -335,7 +422,7 @@ namespace Game.UI
             HookUpgradeText.Value = UiText.Get("shop.upgrade.buy", priceText);
             HookStatsText.Value = UiText.Get("shop.hook.damage_and_speed", _status.Damage, _status.Speed)
                 + UiText.Get("shop.hook.range_and_radius", _status.Range, _status.Radius);
-            CanBuyHook.Value = !max && _status.Gold >= price;
+            CanBuyHook.Value = _summary.Phase == MatchPhase.Playing && !max && _status.Gold >= price;
         }
 
         private string PlayerName(uint id)
@@ -471,6 +558,12 @@ namespace Game.UI
 
         public void Leave()
         {
+            if (_recovery?.IsRecovering == true)
+            {
+                LeaveRecovery();
+                return;
+            }
+
             _leave?.Invoke();
         }
 

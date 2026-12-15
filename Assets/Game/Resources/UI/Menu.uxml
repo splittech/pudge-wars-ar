@@ -10,6 +10,7 @@
       </ui:VisualElement>
       <ui:VisualElement name="sessionSettings" class="hidden">
         <ui:TextField name="nickname" max-length="16" ><Bindings><UnityEngine.Localization.LocalizedString property="label" table="UI" entry="menu.field.nickname" /></Bindings></ui:TextField>
+        <ui:TextField name="password" is-password-field="true" max-length="64"><Bindings><UnityEngine.Localization.LocalizedString property="label" table="UI" entry="menu.field.room_password" /></Bindings></ui:TextField>
         <ui:VisualElement name="createPage" class="hidden">
           <ui:Label class="subtitle" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.heading.create_game" /></Bindings></ui:Label>
           <ui:Button name="selectFlat" class="mode-choice" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.action.select_flat_duel" /></Bindings></ui:Button>
@@ -22,7 +23,8 @@
         <ui:VisualElement name="joinPage" class="hidden">
           <ui:Label class="subtitle" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.heading.join_game" /></Bindings></ui:Label>
           <ui:Button name="arenaMode" ></ui:Button>
-          <ui:Button name="search" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.action.search_lan_games" /></Bindings></ui:Button>
+          <ui:Button name="findGame"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.action.find_game" /></Bindings></ui:Button>
+      <ui:Button name="search" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.action.search_lan_games" /></Bindings></ui:Button>
           <ui:ScrollView name="servers" class="server-list" />
           <ui:TextField name="address" ><Bindings><UnityEngine.Localization.LocalizedString property="label" table="UI" entry="menu.field.ip_address" /></Bindings></ui:TextField>
           <ui:Button name="join" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="menu.action.join_by_ip" /></Bindings></ui:Button>

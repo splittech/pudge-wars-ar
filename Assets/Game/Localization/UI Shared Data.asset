@@ -655,6 +655,106 @@ MonoBehaviour:
     m_Key: loading.status.loading_main_menu
     m_Metadata:
       m_Items: []
+  - m_Id: 1292340547589
+    m_Key: menu.field.room_password
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547590
+    m_Key: network.validation.invalid_room_password
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547591
+    m_Key: network.error.connection_rate_limited
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547592
+    m_Key: shop.purchase.accepted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547593
+    m_Key: shop.purchase.not_playing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547594
+    m_Key: shop.purchase.unknown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547595
+    m_Key: shop.purchase.maximum
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547596
+    m_Key: shop.purchase.insufficient_gold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547597
+    m_Key: network.action.stale_epoch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547598
+    m_Key: network.action.stale_request
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547599
+    m_Key: lab.weapon.projectile
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547600
+    m_Key: lab.weapon.instant
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547601
+    m_Key: lab.weapon.rewind
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547602
+    m_Key: lab.harpoon.accepted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547603
+    m_Key: lab.harpoon.pending
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547604
+    m_Key: lab.harpoon.unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547605
+    m_Key: lab.harpoon.cooldown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547606
+    m_Key: lab.harpoon.invalid
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547607
+    m_Key: lab.harpoon.history
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547608
+    m_Key: network.recovery.retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547609
+    m_Key: menu.action.find_game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547610
+    m_Key: lobby.autofill.on
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547611
+    m_Key: lobby.autofill.off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547612
+    m_Key: network.search.no_room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292340547613
+    m_Key: network.room.unavailable
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

@@ -14,6 +14,7 @@
       <ui:Button name="roomRealign" ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="room.action.realign" /></Bindings></ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="trackingLost" class="tracking-lost hidden">
+      <ui:Button name="recoverAnchor"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="room.action.realign" /></Bindings></ui:Button>
       <ui:Label ><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ar.warning.tracking_lost" /></Bindings></ui:Label>
     </ui:VisualElement>
   </ui:VisualElement>

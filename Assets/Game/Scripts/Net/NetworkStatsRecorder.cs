@@ -31,13 +31,19 @@ namespace Game.Net
         private uint _lastTick;
         private string _runId, _commit, _runScenario;
         private HeroNet _previousHero;
+        private HeroNet _captureHero;
+        private uint _captureEpoch;
+        private bool _capturePrediction;
+        private int _captureInputRate;
+        private int _captureSnapshotRate;
+        private RuntimePerformanceWindow _performance;
         public bool IsRecording => _running;
         public string LastFile
         {
             get; private set;
         }
         public string OutputDirectory => Path.Combine(Application.persistentDataPath, "NetworkReports");
-        public const string Header = "run_id,repeat,scenario,role,platform,protocol,commit,build_guid,app_version,utc,network_time,elapsed_s,interval_s,warmup_s,capture_s,repeat_goal,players,objects,prediction,configured_rtt_ms,configured_loss_percent,rtt_ms,observed_loss_percent,mirror_bytes_in_s,mirror_bytes_out_s,messages_in_s,messages_out_s,transport_payload_in_s,transport_payload_out_s,transport_batches_in_s,transport_batches_out_s,udp_packets_in_s,udp_packets_out_s,server_tick_hz,observed_tick_hz,prediction_tick_hz,input_packets_hz,snapshots_hz,mirror_send_rate,input_send_rate,snapshot_send_rate,error_units,corrections_s,history_size,ack_sequence,server_tick,input_to_view_ms,input_samples,source";
+        public const string Header = "run_id,repeat,scenario,role,platform,protocol,commit,build_guid,app_version,utc,network_time,elapsed_s,interval_s,warmup_s,capture_s,repeat_goal,players,objects,prediction,configured_rtt_ms,configured_loss_percent,rtt_ms,observed_loss_percent,mirror_bytes_in_s,mirror_bytes_out_s,messages_in_s,messages_out_s,transport_payload_in_s,transport_payload_out_s,transport_batches_in_s,transport_batches_out_s,udp_packets_in_s,udp_packets_out_s,server_tick_hz,observed_tick_hz,prediction_tick_hz,input_packets_hz,snapshots_hz,mirror_send_rate,input_send_rate,snapshot_send_rate,error_units,corrections_s,history_size,ack_sequence,server_tick,input_to_view_ms,input_samples,source,weapon_mode,harpoon_attempts,harpoon_accepted,harpoon_hits,harpoon_rejected,fps,cpu_main_thread_ms,gc_alloc_bytes_frame,performance_source";
 
         private void Awake()
         {
@@ -49,11 +55,14 @@ namespace Game.Net
         }
         private void OnEnable()
         {
+            _performance = new RuntimePerformanceWindow();
             NetworkDiagnostics.InMessageEvent += OnMessageIn;
             NetworkDiagnostics.OutMessageEvent += OnMessageOut;
         }
         private void OnDisable()
         {
+            _performance?.Dispose();
+            _performance = null;
             StopCapture();
             UnbindTransport();
             NetworkDiagnostics.InMessageEvent -= OnMessageIn;
@@ -116,6 +125,24 @@ namespace Game.Net
             }
 
             StopCapture();
+            if (_manager.Experiment != null)
+            {
+                _scenario = _manager.Experiment.Scenario;
+                _configuredRttMs = _manager.Experiment.RttMs;
+                _configuredLossPercent = _manager.Experiment.LossPercent;
+            }
+
+            HeroNet captureHero = LocalHero();
+            if (_manager.Experiment != null && (captureHero == null || !captureHero.CanAct || !captureHero.Movement.Ready))
+            {
+                return;
+            }
+
+            _captureHero = captureHero;
+            _captureEpoch = captureHero != null ? captureHero.SessionEpoch : 0;
+            _capturePrediction = captureHero != null && captureHero.PredictionEnabled;
+            _captureInputRate = captureHero != null ? captureHero.MovementSendRate : 0;
+            _captureSnapshotRate = captureHero != null ? captureHero.MovementSnapshotRate : 0;
             BindTransport();
             _commit = NetworkBuildInfo.Commit();
             _runScenario = _scenario;
@@ -157,6 +184,7 @@ namespace Game.Net
         }
         private void Update()
         {
+            _performance?.SampleFrame(Time.unscaledDeltaTime);
             var localHero = LocalHero();
             if (localHero != _latencyHero)
             {
@@ -188,6 +216,22 @@ namespace Game.Net
             _readyLastFrame = ready;
             if (!_running)
             {
+                if (_autoCapture && _manager.Experiment != null && ready && localHero != null
+                    && localHero.CanAct && localHero.Movement.Ready && _captureHero == null)
+                {
+                    StartCapture();
+                }
+
+                return;
+            }
+
+            if (_manager.Experiment != null && (localHero != _captureHero || localHero == null
+                || localHero.SessionEpoch != _captureEpoch || !localHero.CanAct
+                || localHero.PredictionEnabled != _capturePrediction
+                || localHero.MovementSendRate != _captureInputRate
+                || localHero.MovementSnapshotRate != _captureSnapshotRate))
+            {
+                StopCapture();
                 return;
             }
 
@@ -212,6 +256,7 @@ namespace Game.Net
                     _actualWarmup = now - _warmupStart;
                     _measurementStart = _lastSample = now;
                     _measuring = true;
+                    _performance?.Clear();
                     _traffic.Clear();
                     Baseline(LocalHero());
                     Debug.Log("Network CSV: " + LastFile);
@@ -344,14 +389,26 @@ namespace Game.Net
             Add(row, _manager.sendRate);
             Add(row, hero != null ? hero.MovementSendRate.ToString(CultureInfo.InvariantCulture) : "N/A");
             Add(row, hero != null ? hero.MovementSnapshotRate.ToString(CultureInfo.InvariantCulture) : "N/A");
-            Add(row, hero != null ? hero.Movement.Error : double.NaN);
-            Add(row, hero != null ? Math.Max(0, hero.Movement.Corrections - _lastCorrections) / seconds : double.NaN);
+            bool predictionMeasured = hero != null && !NetworkServer.active
+                && hero.PredictionEnabled && hero.Movement.HasErrorSample;
+            Add(row, predictionMeasured ? hero.Movement.Error : double.NaN);
+            Add(row, predictionMeasured ? Math.Max(0, hero.Movement.Corrections - _lastCorrections) / seconds : double.NaN);
             Add(row, hero != null ? hero.Movement.HistorySize.ToString(CultureInfo.InvariantCulture) : "N/A");
             Add(row, hero != null ? hero.Movement.AckSequence.ToString(CultureInfo.InvariantCulture) : "N/A");
             Add(row, hero != null ? hero.Movement.LastServerTick.ToString(CultureInfo.InvariantCulture) : "N/A");
             Add(row, latencySamples > 0 ? hero.LastInputToViewMs : double.NaN);
             Add(row, latencySamples);
             Add(row, "Mirror.NetworkDiagnostics; " + (_transport != null ? _transport.GetType().FullName + " payload callbacks" : "transport=N/A"));
+            Add(row, hero != null ? hero.LaboratoryWeapon.ToString() : "N/A");
+            Add(row, hero != null ? hero.HarpoonAttempts : 0);
+            Add(row, hero != null ? hero.HarpoonAccepted : 0);
+            Add(row, hero != null ? hero.HarpoonHits : 0);
+            Add(row, hero != null ? hero.HarpoonRejected : 0);
+            RuntimePerformanceSample performance = _performance?.Take() ?? RuntimePerformanceSample.Unavailable;
+            Add(row, performance.Fps);
+            Add(row, performance.MainThreadMs);
+            Add(row, performance.GcBytesPerFrame);
+            Add(row, "ProfilerRecorder Main Thread ns->ms;GC Allocated In Frame bytes/frame;unscaled frame time");
             _writer.WriteLine(row.ToString());
             _writer.Flush();
             _latencyWriter?.Flush();

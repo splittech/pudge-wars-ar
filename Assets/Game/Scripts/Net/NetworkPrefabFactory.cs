@@ -73,6 +73,20 @@ namespace Game.Net
             _manager.Roster.Changed += SynchronizeRoster;
         }
 
+        public void RegisterClientPrefabs()
+        {
+            if (_disposed || !_initialized)
+            {
+                return;
+            }
+
+            foreach (GameObject prefab in _registered)
+            {
+                NetworkClient.UnregisterPrefab(prefab);
+                NetworkClient.RegisterPrefab(prefab, SpawnClient, DestroyInstance);
+            }
+        }
+
         public GameObject SpawnClient(SpawnMessage message)
         {
             if (!_prefabsById.TryGetValue(message.assetId, out GameObject prefab))
@@ -195,6 +209,7 @@ namespace Game.Net
                 NetworkServer.Spawn(instance);
                 _players[admission.Slot] = hero;
                 _manager.Roster.MarkSpawned(admission);
+                _manager.Roster.CompleteRestore(admission);
                 _bots.Register(id);
                 return true;
             }
@@ -267,6 +282,7 @@ namespace Game.Net
             {
                 var hero = instance.GetComponent<HeroNet>();
                 hero.InitializePlayer(playerId, slot);
+                hero.RestoreSession(admission.Epoch);
                 var points = hero.Team == Team.A ? _arena.TeamASpawnPoints : _arena.TeamBSpawnPoints;
                 _simulation.AddHero(new HeroState
                 {
@@ -288,6 +304,7 @@ namespace Game.Net
 
                 _players[slot] = hero;
                 _manager.Roster.MarkSpawned(admission);
+                _manager.Roster.CompleteRestore(admission);
                 if (_simulation.Rules != null)
                 {
                     _simulation.SetTeam(playerId, admission.Info.Team);

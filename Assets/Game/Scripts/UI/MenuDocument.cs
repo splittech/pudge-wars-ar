@@ -11,6 +11,9 @@ namespace Game.UI
         {
             MenuViewModel model = ViewModel;
             Field("nickname", model.Nickname, model.SetNickname);
+            Field("password", model.Password, model.SetPassword);
+            Element<TextField>("password").isPasswordField = true;
+            Element<TextField>("password").maxLength = 64;
             Field("address", model.Address, model.SetAddress, model.Join);
             Text("message", model.Message);
             Text("arenaMode", model.ArenaModeText);
@@ -25,7 +28,7 @@ namespace Game.UI
             foreach (string name in new[]
             {
                 "openCreate", "openJoin", "create", "join", "search", "nickname", "address",
-                "training", "arenaMode", "servers", "selectFlat", "selectTableAR", "selectRoomAR"
+                "password", "training", "arenaMode", "servers", "selectFlat", "selectTableAR", "selectRoomAR"
             })
             {
                 Enabled(name, model.CanStart);
@@ -34,6 +37,8 @@ namespace Game.UI
             Button("create", model.CreateGame);
             Button("join", model.Join);
             Button("search", model.Search);
+            Button("findGame", model.FindGame);
+            Enabled("findGame", model.CanStart);
             Button("cancel", model.Cancel);
             Button("training", model.Train);
             Button("arenaMode", model.ToggleArenaMode);

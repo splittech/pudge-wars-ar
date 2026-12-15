@@ -10,6 +10,42 @@ namespace Game.Tests.EditMode
 {
     public sealed class MatchEconomyTests
     {
+        [Test]
+        public void Purchase_RepeatedOrReorderedRequest_DoesNotSpendAgain()
+        {
+            var simulation = Setup.MatchWithRules(startGold: 2000);
+            var requests = new ActionRequestSequence();
+            requests.Reset(7);
+
+            Assert.That(requests.TryConsume(2, 7, out _), Is.True);
+            Assert.That(simulation.TryBuyUpgrade(1, UpgradeId.Hook, out _), Is.True);
+            Assert.That(requests.TryConsume(2, 7, out _), Is.False);
+            Assert.That(requests.TryConsume(1, 7, out _), Is.False);
+            Assert.That(requests.TryConsume(3, 6, out _), Is.False);
+            Assert.That(simulation.GetHero(0).Gold, Is.EqualTo(1900));
+            Assert.That(simulation.GetHero(0).HookLevel, Is.EqualTo(1));
+
+            requests.Reset(8);
+            Assert.That(requests.TryConsume(1, 8, out _), Is.True);
+            Assert.That(simulation.TryBuyUpgrade(1, UpgradeId.Hook, out _), Is.True);
+            Assert.That(simulation.GetHero(0).Gold, Is.EqualTo(1700));
+        }
+
+        [Test]
+        public void Purchase_AfterResultsAndInLobby_RejectsWithoutSpending()
+        {
+            var simulation = Setup.MatchWithRules(startGold: 1000);
+            simulation.Rules.Advance(10000, 1, 1);
+
+            Assert.That(simulation.Rules.Phase, Is.EqualTo(MatchPhase.Results));
+            Assert.That(simulation.TryBuyUpgrade(1, UpgradeId.Hook, out string reason), Is.False);
+            Assert.That(reason, Is.EqualTo("Match is not playing"));
+            simulation.Rules.ReturnToLobby(true);
+            Assert.That(simulation.TryBuyUpgrade(1, UpgradeId.Hook, out _), Is.False);
+            Assert.That(simulation.GetHero(0).Gold, Is.EqualTo(1000));
+            Assert.That(simulation.GetHero(0).HookLevel, Is.Zero);
+        }
+
         [TestCase(0, 50)]
         [TestCase(11, 0)]
         public void Step_AssistedKill_AwardsOnlyRecentDamage(float delay, int assistGold)

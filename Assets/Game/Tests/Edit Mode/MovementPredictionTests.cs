@@ -12,6 +12,34 @@ namespace Game.Tests.EditMode
     public sealed class MovementPredictionTests
     {
         [Test]
+        public void Receive_LostThenReorderedSnapshots_ReconcilesAndIgnoresOldState()
+        {
+            var value = Predictor();
+            value.Move(new Vector2(-2, 0));
+            for (int i = 0; i < 6; i++)
+            {
+                value.Step(out _);
+            }
+
+            MovementSnapshot latest = Snapshot(5, 5, -3.5f);
+            latest.MoveTarget = new Vector2(-2, 0);
+            Assert.That(value.Receive(latest), Is.True);
+            Assert.That(value.Error, Is.LessThanOrEqualTo(0.01f));
+            Assert.That(value.Position.x, Is.EqualTo(-3.4f).Within(0.00001f));
+            Assert.That(value.Receive(Snapshot(3, 3, -9)), Is.False);
+            Assert.That(value.Receive(latest), Is.False);
+            Assert.That(value.Position.x, Is.EqualTo(-3.4f).Within(0.00001f));
+
+            value.Reset(2, new Rect2(new float2(-12, -7), new float2(-2, 7)));
+            Assert.That(value.Ready, Is.False);
+            Assert.That(value.HasErrorSample, Is.False);
+            Assert.That(value.Receive(latest), Is.False);
+            Assert.That(value.Receive(Snapshot(epoch: 2)), Is.True);
+            value.Step(out _);
+            Assert.That(value.Position.x, Is.EqualTo(-4));
+        }
+
+        [Test]
         public void Clock_SnapshotsEveryTick_DoNotStarveInputFrames()
         {
             // Arrange.

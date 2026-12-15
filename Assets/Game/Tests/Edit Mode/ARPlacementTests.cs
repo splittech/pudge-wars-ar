@@ -14,6 +14,16 @@ namespace Game.Tests.EditMode
 {
     public sealed class ARPlacementTests
     {
+        [Test]
+        public void Tracking_ConfirmedAnchorMissing_BlocksEvenWithSessionTracking()
+        {
+            using (var monitor = new TrackingMonitor())
+            {
+                monitor.Refresh(null, true);
+                Assert.That(monitor.IsTracking.CurrentValue, Is.False);
+            }
+        }
+
         private GameObject _root;
         private GameObject _anchorObject;
         private ARAnchor _anchor;

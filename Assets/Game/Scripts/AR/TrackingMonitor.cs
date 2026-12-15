@@ -9,6 +9,7 @@ namespace Game.AR
     {
         private readonly ReactiveProperty<bool> _tracking = new(false);
         private ARAnchor _anchor;
+        private bool _requireAnchor;
 
         public TrackingMonitor()
         {
@@ -18,10 +19,12 @@ namespace Game.AR
 
         public ReadOnlyReactiveProperty<bool> IsTracking => _tracking;
 
-        public void Refresh(ARAnchor anchor)
+        public void Refresh(ARAnchor anchor, bool requireAnchor = false)
         {
             _anchor = anchor;
+            _requireAnchor = requireAnchor;
             _tracking.Value = ARSession.state == ARSessionState.SessionTracking
+                && (!requireAnchor || anchor != null)
                 && (anchor == null || anchor.trackingState == TrackingState.Tracking);
         }
 
@@ -33,7 +36,7 @@ namespace Game.AR
 
         private void OnStateChanged(ARSessionStateChangedEventArgs args)
         {
-            Refresh(_anchor);
+            Refresh(_anchor, _requireAnchor);
         }
     }
 }

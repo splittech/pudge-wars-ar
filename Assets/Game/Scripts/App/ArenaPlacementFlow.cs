@@ -57,7 +57,7 @@ namespace Game.App
 
         public void RealignRoom()
         {
-            if (IsRoomMode)
+            if (_placed || IsRoomMode)
             {
                 StopProvider();
                 _placed = false;
@@ -104,9 +104,15 @@ namespace Game.App
             }
 
             bool network = Mirror.NetworkClient.active || Mirror.NetworkServer.active;
+            bool recovering = (Mirror.NetworkManager.singleton as PudgeNetworkManager)?.IsRecoveringSession == true;
+            recovering = recovering || (network && _placed && MatchStateNet.Active == null);
             MatchPhase phase;
 
-            if (MatchStateNet.Active != null)
+            if (recovering)
+            {
+                phase = _previousPhase;
+            }
+            else if (MatchStateNet.Active != null)
             {
                 phase = MatchStateNet.Active.Summary.Phase;
             }
@@ -118,7 +124,7 @@ namespace Game.App
             {
                 phase = MatchPhase.Playing;
             }
-            bool roomMode = MatchStateNet.Active?.IsRoom == true;
+            bool roomMode = recovering ? _roomMode : MatchStateNet.Active?.IsRoom == true;
             if (roomMode != _roomMode || (_roomMode && phase == MatchPhase.Lobby && phase != _previousPhase))
             {
                 StopProvider();
@@ -140,7 +146,7 @@ namespace Game.App
 
             _previousPhase = phase;
             _previousHero = HeroNet.Local;
-            bool placementAllowed = !network || (MatchStateNet.Active != null && phase != MatchPhase.Lobby);
+            bool placementAllowed = !recovering && (!network || (MatchStateNet.Active != null && phase != MatchPhase.Lobby));
             if (!_running && !_placed && placementAllowed)
             {
                 PlaceAsync().Forget();

@@ -34,6 +34,9 @@ namespace Game.UI
         private ReactiveProperty<string> _nickname;
         public ReactiveProperty<string> Nickname => _nickname ??= Property<string>("");
 
+        private ReactiveProperty<string> _password;
+        public ReactiveProperty<string> Password => _password ??= Property<string>(string.Empty);
+
         private ReactiveProperty<string> _address;
         public ReactiveProperty<string> Address => _address ??= Property<string>("");
 
@@ -71,6 +74,7 @@ namespace Game.UI
             ShowPage(true, false, false);
             Nickname.Value = controller.Nickname;
             Address.Value = controller.LastAddress;
+            Password.Value = controller.Password;
             Tick();
         }
 
@@ -132,6 +136,12 @@ namespace Game.UI
             Nickname.Value = value;
         }
 
+        public void SetPassword(string value)
+        {
+            _controller?.SetPassword(value);
+            Password.Value = value;
+        }
+
         public void SetAddress(string value)
         {
             Address.Value = value;
@@ -162,6 +172,12 @@ namespace Game.UI
         public void Search()
         {
             _controller?.SearchGames();
+            Tick();
+        }
+
+        public void FindGame()
+        {
+            _controller?.FindGame();
             Tick();
         }
 

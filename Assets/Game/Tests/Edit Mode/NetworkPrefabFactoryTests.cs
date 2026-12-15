@@ -101,6 +101,18 @@ namespace Game.Tests.EditMode
             Reader<PlayerInfo>.read = _previousPlayerReader;
         }
 
+        [Test]
+        public void Disconnect_WithRetainedFactory_PreservesGameplayUntilExplicitExit()
+        {
+            var manager = _managerRoot.GetComponent<PudgeNetworkManager>();
+            manager.OnStopClient();
+            Assert.That(manager.IsRecoveringSession, Is.True);
+            Assert.That(manager.IsChangingScene, Is.False);
+            _factory.RegisterClientPrefabs();
+            manager.ExitRecovery();
+            Assert.That(manager.IsRecoveringSession, Is.False);
+        }
+
         private NetworkConnectionToClient StartTestServer()
         {
             _previousTransport = Transport.active;

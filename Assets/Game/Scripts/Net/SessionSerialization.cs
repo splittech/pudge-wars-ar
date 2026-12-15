@@ -38,6 +38,7 @@ namespace Game.Net
             writer.WriteInt(value.ProtocolVersion);
             WriteText(writer, value.Nickname ?? string.Empty, 192);
             WriteToken(writer, value.ReconnectToken);
+            WriteText(writer, value.Password ?? string.Empty, 192);
         }
 
         public static AuthRequest ReadAuthRequest(this NetworkReader reader)
@@ -47,7 +48,8 @@ namespace Game.Net
             {
                 ProtocolVersion = reader.ReadInt(),
                 Nickname = ReadText(reader, 192),
-                ReconnectToken = ReadToken(reader)
+                ReconnectToken = ReadToken(reader),
+                Password = ReadText(reader, 192)
             };
         }
 
@@ -252,7 +254,7 @@ namespace Game.Net
 
         private static void Validate(AuthResponse value)
         {
-            Require(value.Code <= AuthCode.ReconnectInUse);
+            Require(value.Code <= AuthCode.RoomUnavailable);
             if (value.Code == AuthCode.Accepted)
             {
                 Require(value.SessionPlayerId != 0 && value.SessionEpoch != 0);

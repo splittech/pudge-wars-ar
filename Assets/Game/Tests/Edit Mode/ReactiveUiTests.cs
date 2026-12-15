@@ -222,6 +222,8 @@ namespace Game.Tests.EditMode
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic;
             typeof(MatchViewModel).GetField("_hookConfig", Flags).SetValue(model, Setup.HookConfig());
+            typeof(MatchViewModel).GetField("_summary", Flags).SetValue(model,
+                new Game.Net.MatchSummary { Phase = Game.Core.Match.MatchPhase.Playing });
             typeof(MatchViewModel).GetField("_economy", Flags).SetValue(model,
                 new Game.Core.Configs.EconomyConfigData(150, 50, 10, 0, new[] { 100, 200, 300, 400 }));
             typeof(MatchViewModel).GetField("_status", Flags).SetValue(model, new Game.Net.HeroStatus
@@ -238,6 +240,38 @@ namespace Game.Tests.EditMode
             Assert.That(model.HookLevelText.Value, Does.Contain($"{level}/4"));
             Assert.That(model.HookUpgradeText.Value, Does.EndWith(price));
             Assert.That(model.HookStatsText.Value, Does.Contain((175 + level * 75).ToString()));
+
+            typeof(MatchViewModel).GetField("_summary", Flags).SetValue(model,
+                new Game.Net.MatchSummary { Phase = Game.Core.Match.MatchPhase.Countdown });
+            typeof(MatchViewModel).GetMethod("RenderShop", Flags).Invoke(model, null);
+            Assert.That(model.CanBuyHook.Value, Is.False);
+        }
+
+        [Test]
+        public void Match_PurchaseFeedback_DoesNotChangeAuthoritativeBalance()
+        {
+            _model = ScriptableObject.CreateInstance<MatchViewModel>();
+            var model = (MatchViewModel)_model;
+            const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic;
+            var show = typeof(MatchViewModel).GetMethod("ShowActionResult", Flags);
+            var status = typeof(MatchViewModel).GetField("_status", Flags);
+            status.SetValue(model, new Game.Net.HeroStatus { Gold = 500, HookLevel = 2 });
+
+            show.Invoke(model, new object[]
+            {
+                new Game.Net.ActionResult(Game.Net.ActionKind.BuyUpgrade, 1, 1, false, "Not enough gold")
+            });
+            Assert.That(model.ActionFeedback.Value, Is.EqualTo("Недостаточно золота."));
+
+            show.Invoke(model, new object[]
+            {
+                new Game.Net.ActionResult(Game.Net.ActionKind.BuyUpgrade, 2, 1, true, string.Empty)
+            });
+            Assert.That(model.ActionFeedback.Value, Is.EqualTo("Улучшение приобретено."));
+            var current = (Game.Net.HeroStatus)status.GetValue(model);
+            Assert.That(current.Gold, Is.EqualTo(500));
+            Assert.That(current.HookLevel, Is.EqualTo(2));
         }
 
         [Test]

@@ -95,13 +95,13 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void ProtocolVersion_HeroTurning_IsSixteen()
+        public void ProtocolVersion_RoomPassword_IsSeventeen()
         {
             // Act.
             int version = NetworkProtocol.ProtocolVersion;
 
             // Assert.
-            Assert.That(version, Is.EqualTo(16));
+            Assert.That(version, Is.EqualTo(20));
         }
 
         [Test]
