@@ -1,0 +1,30 @@
+﻿{
+    "status":  "paused-by-user",
+    "local_date":  "2026-12-16",
+    "source_base_commit":  "313c38b88beb67c2a8bedc8a1cd563430da86289",
+    "tests":  {
+                  "passed":  657,
+                  "sha256":  "A458F3AB79DAB3774B82ED4BEE8C15C54B43D6DD8B614651ACC81CF5ACC22BB8",
+                  "failed":  0,
+                  "total":  657,
+                  "report":  "Artifacts/laboratory-completion/editmode-final.xml",
+                  "start_utc":  "2026-12-15 17:34:53Z",
+                  "end_utc":  "2026-12-15 17:35:26Z"
+              },
+    "prediction":  {
+                       "complete":  32,
+                       "max_error_open_issue":  0.106667,
+                       "source":  "Artifacts/laboratory-completion/gameplay-prediction/20261215T165539"
+                   },
+    "interrupted":  [
+                        "Artifacts/laboratory-completion/Android-final.log",
+                        "Artifacts/laboratory-completion/gameplay-combat/20261215T173419",
+                        "Artifacts/laboratory-completion/gameplay-economy/20261215T173353"
+                    ],
+    "blockers":  [
+                     "Two Android devices unavailable",
+                     "Second LAN PC unavailable",
+                     "Cloud Unity Personal activation failed; user requested to leave blocked"
+                 ],
+    "ci_run":  "https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307"
+}

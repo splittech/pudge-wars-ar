@@ -1,0 +1,7 @@
+﻿{
+    "passed":  true,
+    "reserved_player_id":  "2",
+    "observed_reservation_seconds":  30.0125076955782,
+    "max_players":  4,
+    "explicit_leave_freed_slot":  true
+}

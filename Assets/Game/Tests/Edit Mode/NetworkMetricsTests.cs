@@ -44,6 +44,22 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void Latency_ZeroCorrectionRemainsMeasurable_WhileRealCorrectionIsExcluded()
+        {
+            var probe = new MovementLatencyProbe();
+            probe.Begin(Vector2.zero, Vector2.zero, Vector2.right, true, Vector2.right * 0.2f, 10);
+            Assert.That(probe.TryPresent(Vector2.right * 0.1f, true, 10.02, out _), Is.False);
+
+            for (int i = 0; i < 5; i++)
+            {
+                double start = 11 + i;
+                probe.Begin(Vector2.zero, Vector2.zero, Vector2.right, true, Vector2.zero, start);
+                Assert.That(probe.TryPresent(Vector2.right * 0.1f, true, start + 0.02, out double latency), Is.True);
+                Assert.That(latency, Is.EqualTo(20).Within(0.001));
+            }
+        }
+
+        [Test]
         public void Latency_ExistingMotionOrForcedMovement_DoesNotFabricateResponse()
         {
             // Arrange.

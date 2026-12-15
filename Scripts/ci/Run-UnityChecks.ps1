@@ -43,5 +43,9 @@ try {
     }
 }
 finally {
+    & (Join-Path $PSScriptRoot 'Protect-UnityLog.ps1') -Path @(
+        (Join-Path $artifactPath 'EditMode.log'),
+        (Join-Path $artifactPath 'Android.log')
+    )
     Pop-Location
 }

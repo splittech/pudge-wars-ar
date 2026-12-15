@@ -359,6 +359,43 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void AutoFill_RemovedBotStaysRemoved_AndLateHumanReadinessStartsPlacement()
+        {
+            var manager = _managerRoot.GetComponent<PudgeNetworkManager>();
+            Assert.That(manager.ConfigureHostedGameMode(GameMode.RoomFreeForAll), Is.True);
+            NetworkConnectionToClient connection = StartTestServer();
+            _simulation.ConfigureRules(
+                Setup.MatchConfig(),
+                new EconomyConfigData(150, 50, 10, 0, new[] { 100 }));
+            _factory.EnsureMatchState();
+            HeroNet human = _factory.SpawnPlayer(connection);
+            var match = _arenaRoot.GetComponentInChildren<MatchStateNet>();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic;
+            var toggle = typeof(MatchStateNet).GetMethod("ToggleAutoFill", flags);
+            var advance = typeof(MatchStateNet).GetMethod("AdvanceAutoFill", flags);
+            var lobby = typeof(MatchStateNet).GetMethod("LobbyAction", flags);
+
+            toggle.Invoke(match, new object[] { true });
+            advance.Invoke(match, new object[] { 10.0 });
+            advance.Invoke(match, new object[] { 40.0 });
+            Assert.That(match.Players.Count, Is.EqualTo(4));
+            Assert.That(_simulation.Rules.Phase, Is.EqualTo(MatchPhase.Lobby));
+
+            Assert.That(lobby.Invoke(
+                match,
+                new object[] { human.SessionPlayerId, (byte)7, Team.A, false, true }), Is.True);
+            advance.Invoke(match, new object[] { 41.0 });
+            Assert.That(match.Players.Count, Is.EqualTo(3));
+            Assert.That(_simulation.HeroCount, Is.EqualTo(3));
+
+            manager.Roster.SetReady(human.SessionPlayerId, true);
+            advance.Invoke(match, new object[] { 42.0 });
+            Assert.That(_simulation.Rules.Phase, Is.EqualTo(MatchPhase.Placement));
+            Assert.That(match.Players.Count, Is.EqualTo(3));
+        }
+
+        [Test]
         public void RoomBots_HostOnlySpawnAndHumanPlacement_StartSoloMatch()
         {
             var manager = _managerRoot.GetComponent<PudgeNetworkManager>();

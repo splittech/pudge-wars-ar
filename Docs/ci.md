@@ -2,6 +2,10 @@
 
 Workflow: `.github/workflows/build.yml`. Запускается на push в `release`, PR в `release` и вручную через Actions → Unity Android CI → Run workflow. Используется облачный `ubuntu-22.04`, официальный Unity CLI и Editor 6000.6.5f1 с Android-модулями.
 
+15.12.2026: реальный [run 49586179307](https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307) ветки `codex/laboratory-completion-20261215`, commit 313c38b, прошёл checkout/LFS/NuGet/подготовку runner/установку CLI и Editor, но завершился failure на Activate Personal license. Тесты и Android build не запускались. Пользователь попросил пока оставить облачную активацию заблокированной. Успешный CI и отрицательные прогоны не считаются выполненными.
+
+`Scripts/ci/Protect-UnityLog.ps1` очищает служебные accessToken/password/username/serial/manualLicenseFile и Authorization Bearer из Unity-логов перед публикацией. Очистка выполняется в finally локального CI-скрипта и отдельным always-шагом workflow; при ошибке очистки artifact upload не выполняется. Проверка очистки использует синтетические значения, не настоящие учётные данные.
+
 Общая точка запуска тех же проверок локально:
 
 ```powershell

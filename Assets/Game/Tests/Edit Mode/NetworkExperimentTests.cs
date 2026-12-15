@@ -13,6 +13,19 @@ namespace Game.Tests.EditMode
             Assert.That(NetworkExperimentSettings.Parse(new[] { "--lab-input-hz", "10" }), Is.Null);
         }
 
+        [Test]
+        public void Parse_SessionAutomationOptions_DoNotConflictWithNetworkExperiment()
+        {
+            NetworkExperimentSettings settings = NetworkExperimentSettings.Parse(new[]
+            {
+                "--lab", "--sessionlab-role", "client", "--sessionlab-port", "17777",
+                "--sessionlab-scenario", "movement", "--lab-input-hz", "20"
+            });
+
+            Assert.That(settings.InputRate, Is.EqualTo(20));
+            Assert.That(settings.Weapon, Is.EqualTo(Game.Core.Combat.HarpoonMode.Projectile));
+        }
+
         [TestCase(10, 30)]
         [TestCase(20, 10)]
         [TestCase(30, 20)]

@@ -14,7 +14,7 @@ namespace Game.Editor
 
         public static void BuildLaboratoryWindows()
         {
-            const string output = "Builds/LaboratoryGameplay/PudgeLaboratory.exe";
+            string output = GetOutputPath("Builds/LaboratoryGameplay/PudgeLaboratory.exe", ".exe");
             string[] scenes = EditorBuildSettings.scenes
                 .Where(scene => scene.enabled)
                 .Select(scene => scene.path)
@@ -91,10 +91,10 @@ namespace Game.Editor
             }
         }
 
-        private static string GetOutputPath()
+        private static string GetOutputPath(string defaultOutput = DefaultOutput, string requiredExtension = ".apk")
         {
             string[] arguments = Environment.GetCommandLineArgs();
-            string output = DefaultOutput;
+            string output = defaultOutput;
             for (int i = 0; i < arguments.Length; i++)
             {
                 if (arguments[i] != "-buildOutput")
@@ -105,15 +105,15 @@ namespace Game.Editor
                 if (i + 1 >= arguments.Length || string.IsNullOrWhiteSpace(arguments[i + 1])
                     || arguments[i + 1].StartsWith("-", StringComparison.Ordinal))
                 {
-                    throw new BuildFailedException("-buildOutput requires an APK path.");
+                    throw new BuildFailedException("-buildOutput requires an output path.");
                 }
 
                 output = arguments[i + 1];
             }
 
-            if (!string.Equals(Path.GetExtension(output), ".apk", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(Path.GetExtension(output), requiredExtension, StringComparison.OrdinalIgnoreCase))
             {
-                throw new BuildFailedException("Android CI output must have an .apk extension.");
+                throw new BuildFailedException("Build output must have the " + requiredExtension + " extension.");
             }
 
             return Path.GetFullPath(output);

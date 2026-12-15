@@ -119,8 +119,18 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/unity-personal-activation"
           rm -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
-      - name: Upload reports and APK
+      - name: Sanitize Unity logs
+        id: sanitize
         if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath Artifacts) {
+            Get-ChildItem -LiteralPath Artifacts -Filter '*.log' -Recurse -File | ForEach-Object {
+              & ./Scripts/ci/Protect-UnityLog.ps1 -Path $_.FullName
+            }
+          }
+      - name: Upload reports and APK
+        if: always() && steps.sanitize.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-${{ github.run_id }}-${{ github.run_attempt }}

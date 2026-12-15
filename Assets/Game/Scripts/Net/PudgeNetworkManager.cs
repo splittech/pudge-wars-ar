@@ -46,6 +46,14 @@ namespace Game.Net
         public event Action<bool> SessionEnded;
         public event Action<string> ClientConnectionError;
 
+        public void PrepareDirectLaboratorySession()
+        {
+            if (Debug.isDebugBuild && Experiment != null && !HasActiveSession && Discovery != null)
+            {
+                Discovery.enabled = false;
+            }
+        }
+
         public bool ConfigureHostedGameMode(GameMode mode)
         {
             if (HasActiveSession || IsChangingScene || (mode != GameMode.TeamDuel && mode != GameMode.RoomFreeForAll))
@@ -296,7 +304,10 @@ namespace Game.Net
             _matchFactory?.EnsureMatchState();
             try
             {
-                Discovery.AdvertiseServer();
+                if (Discovery != null && Discovery.isActiveAndEnabled)
+                {
+                    Discovery.AdvertiseServer();
+                }
             }
             catch (Exception exception)
             {

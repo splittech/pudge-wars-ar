@@ -9,6 +9,19 @@ namespace Game.Net
         private Vector2 _origin;
         private double _start;
         public void Reset() => _waiting = false;
+
+        public void Begin(
+            Vector2 position,
+            Vector2 previousTarget,
+            Vector2 target,
+            bool canMove,
+            Vector2 visualOffset,
+            double now)
+        {
+            bool settled = SessionSerialization.Finite(visualOffset) && visualOffset.sqrMagnitude <= 0.000001f;
+            Begin(position, previousTarget, target, canMove, settled, now);
+        }
+
         public void Begin(Vector2 position, Vector2 previousTarget, Vector2 target, bool canMove, bool settled, double now)
         {
             // Starting from rest avoids mistaking pre-existing motion for a response to a new tap.

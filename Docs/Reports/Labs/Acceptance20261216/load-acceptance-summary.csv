@@ -1,0 +1,4 @@
+"mode","passed","clients","samples","missing_server_snapshots","coordinate_mismatches","returned_targets","own_visibility_failures","maximum_world_error","late_first_network_time","moving_simulation_targets","late_delay_after_previous_clients"
+"all","True","10","117500","0","0","0","0","8,9250762007368E-06","1,64867320011338","100","0,506507405045352"
+"distance","True","10","4204","0","0","453","0","8,48051076273115E-06","25,1862099985828","100","20,1811387967687"
+"grid","True","10","6865","0","0","695","0","8,24774980230753E-06","25,3382523030045","100","20,0111394982993"

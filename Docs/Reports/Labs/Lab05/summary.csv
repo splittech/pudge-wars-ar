@@ -1,0 +1,4 @@
+﻿"build_guid","seed","targets","aoi","radius","rebuild_interval_s","client_runs","complete","mean_bytes_in_s","mean_observed_targets","baseline_over_variant"
+"270bb49766024de1a4f16b9642fedad6","12345","100","All","30","0.25","10","True","69660.465988","100","1"
+"270bb49766024de1a4f16b9642fedad6","12345","100","Distance","30","0.25","10","True","8588.229208","2.961089","8.111"
+"270bb49766024de1a4f16b9642fedad6","12345","100","Grid","30","0.25","10","True","10034.771572","5.218333","6.942"

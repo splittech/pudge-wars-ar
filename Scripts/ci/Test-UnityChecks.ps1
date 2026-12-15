@@ -22,6 +22,17 @@ function global:unity {
 }
 
 try {
+    $redactionDirectory = Join-Path $projectRoot 'Artifacts/laboratory-completion'
+    New-Item -ItemType Directory -Force -Path $redactionDirectory | Out-Null
+    $redactionPath = Join-Path $redactionDirectory 'redaction-fixture.log'
+    $redactionFixture = "-accessToken`r`ntoken-sentinel`r`n-password secret-sentinel`r`n-username=account-sentinel`r`nAuthorization: Bearer bearer-sentinel`r`nPassed 654 tests"
+    [IO.File]::WriteAllText($redactionPath, $redactionFixture)
+    & (Join-Path $PSScriptRoot 'Protect-UnityLog.ps1') -Path $redactionPath
+    $redacted = [IO.File]::ReadAllText($redactionPath)
+    if ($redacted -match 'token-sentinel|secret-sentinel|account-sentinel|bearer-sentinel' -or $redacted -notmatch 'Passed 654 tests') {
+        throw 'Unity log redaction fixture failed.'
+    }
+    Write-Output 'PASS log-redaction (fixture; no real credentials)'
     foreach ($caseName in @('test-exit', 'failed-report', 'empty-report', 'missing-report', 'build-exit', 'success')) {
         $global:Lab08Case = $caseName
         $global:Lab08BuildCalls = 0

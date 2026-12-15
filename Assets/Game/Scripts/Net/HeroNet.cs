@@ -428,8 +428,13 @@ namespace Game.Net
                     _prediction.Cancel();
                     CmdMoveTo(value, sequence, _sessionEpoch);
                     Vector3 visible = DisplayPosition;
-                    _inputLatency.Begin(new Vector2(visible.x, visible.z), previousTarget, _movement.Target,
-                        _alive && !_isPulled, _movementOffsetRemaining <= 0, NetworkTime.time);
+                    _inputLatency.Begin(
+                        new Vector2(visible.x, visible.z),
+                        previousTarget,
+                        _movement.Target,
+                        _alive && !_isPulled,
+                        _movementVisualOffset,
+                        NetworkTime.time);
                 }
             }
         }

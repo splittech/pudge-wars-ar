@@ -5,6 +5,14 @@ namespace Game.Net
 {
     public sealed class LoadTargetNet : NetworkBehaviour
     {
+        public static event System.Action<LoadTargetNet, double, Vector2, bool, bool> SnapshotObserved;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetObservers()
+        {
+            SnapshotObserved = null;
+        }
+
         public int Index;
         private Vector2 _arenaPosition;
         public bool UseHalf { get; set; }
@@ -46,7 +54,8 @@ namespace Game.Net
             }
 
             writer.WriteBool(UseHalf);
-            writer.WriteDouble(NetworkTime.time);
+            double time = NetworkTime.time;
+            writer.WriteDouble(time);
             HalfArenaSerialization.Validate(_arenaPosition);
             if (UseHalf)
             {
@@ -56,6 +65,8 @@ namespace Game.Net
             {
                 writer.WriteVector2(_arenaPosition);
             }
+
+            SnapshotObserved?.Invoke(this, time, _arenaPosition, initialState, true);
         }
 
         public override void OnDeserialize(NetworkReader reader, bool initialState)
@@ -81,6 +92,7 @@ namespace Game.Net
             }
 
             ApplyPosition();
+            SnapshotObserved?.Invoke(this, time, point, initialState, false);
         }
 
         private void ApplyPosition()
