@@ -16,126 +16,85 @@ concurrency:
 
 jobs:
   external-pr:
-    name: External PR requires a trusted run
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - name: Explain required trusted verification
+      - name: Require trusted review
         run: |
-          echo '::error::Unity verification needs a trusted branch run. Fork code is not executed with licensing secrets. A maintainer must review and copy the changes to a branch in this repository.'
+          echo '::error::Review fork changes and dispatch a trusted internal branch. Do not approve untrusted code on the Windows runner.'
           exit 1
 
   verify-and-build:
     name: EditMode and Android ARM64 APK
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
     env:
       UNITY_NON_INTERACTIVE: '1'
       DOTNET_ROLL_FORWARD: Major
+      GIT_TERMINAL_PROMPT: '0'
     steps:
-      - name: Check Personal license secrets
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          for secret in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
-            if [ -z "${!secret}" ]; then
-              echo "::error::Missing repository secret: $secret. See Docs/ci.md."
-              exit 1
-            fi
-          done
       - name: Checkout with Git LFS
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          clean: true
           lfs: true
           persist-credentials: false
 
-      - name: Verify Git LFS objects
-        run: git lfs fsck
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Restore NuGet packages before Unity import
+      - name: Verify local tools and record metadata
+        id: prepare
         run: |
-          dotnet tool restore
-          dotnet nugetforunity restore .
-
-      - name: Prepare runner disk and Unity dependencies
-        run: |
-          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libglu1-mesa libxcursor1 libxinerama1
-          df -h .
-
-      - name: Install official Unity CLI
-        run: |
-          curl --fail --silent --show-error --location --retry 3 https://unity.com/install.sh --output "$RUNNER_TEMP/install-unity-cli.sh"
-          bash "$RUNNER_TEMP/install-unity-cli.sh"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Install project Editor and Android tools
-        run: |
-          unity --version
-          unity install 6000.6.5f1 --changeset 3ff58d469c8a --module android --child-modules --accept-eula --yes
-
-      - name: Record build metadata
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path Artifacts -Force | Out-Null
-          $revision = git rev-parse HEAD
-          $cliVersion = unity --version
+          git lfs fsck
+          if ($LASTEXITCODE) { throw 'Git LFS verification failed.' }
+          dotnet --version
+          if ($LASTEXITCODE) { throw 'Missing .NET SDK.' }
+          $version = unity --version
+          if ($LASTEXITCODE) { throw 'Missing Unity CLI.' }
+          unity license status --quiet
+          if ($LASTEXITCODE) { throw 'Check Unity Hub under the runner account.' }
+          New-Item -ItemType Directory -Path Artifacts | Out-Null
           @{
-            commit = $revision
+            commit = git rev-parse HEAD
             sourceCommit = $env:GITHUB_SHA
             runId = $env:GITHUB_RUN_ID
             runAttempt = $env:GITHUB_RUN_ATTEMPT
             runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
             unity = '6000.6.5f1'
-            unityCli = "$cliVersion"
+            unityCli = "$version"
             target = 'Android IL2CPP ARM64 Development APK'
             utc = [DateTime]::UtcNow.ToString('o')
-          } | ConvertTo-Json | Set-Content Artifacts/build-metadata.json
+          } | ConvertTo-Json | Set-Content Artifacts/build-metadata.json -Encoding UTF8
 
-      - name: Activate Personal license (experimental)
-        timeout-minutes: 12
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: bash Scripts/ci/Activate-PersonalLicense.sh
-      - name: Run EditMode then build APK through Unity CLI
-        run: xvfb-run --auto-servernum pwsh -NoProfile -File Scripts/ci/Run-UnityChecks.ps1 -SkipRestore
+      - name: Restore dependencies, run EditMode and build APK
+        id: build
+        run: |
+          ./Scripts/ci/Run-UnityChecks.ps1
+          $apk = Get-Item Builds/Android/pudge-wars-ar.apk
+          if (!$apk.Length) { throw 'Empty Android APK.' }
+          (Get-FileHash $apk.FullName -Algorithm SHA256).Hash | Set-Content Artifacts/apk.sha256 -Encoding ASCII
 
       - name: Verify dependency locks were preserved
         run: git diff --exit-code -- Packages/manifest.json Packages/packages-lock.json Assets/packages.config Assets/NuGet.config .config/dotnet-tools.json
 
-      - name: Remove temporary Personal license data
-        if: always()
-        run: |
-          rm -rf "$RUNNER_TEMP/unity-personal-activation"
-          rm -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
       - name: Sanitize Unity logs
         id: sanitize
-        if: always()
-        shell: pwsh
-        run: |
-          if (Test-Path -LiteralPath Artifacts) {
-            Get-ChildItem -LiteralPath Artifacts -Filter '*.log' -Recurse -File | ForEach-Object {
-              & ./Scripts/ci/Protect-UnityLog.ps1 -Path $_.FullName
-            }
-          }
-      - name: Upload reports and APK
+        if: always() && steps.prepare.outcome == 'success'
+        run: ./Scripts/ci/Protect-UnityLog.ps1 -Path @('Artifacts/EditMode.log', 'Artifacts/Android.log')
+
+      - name: Upload reports and successful APK
         if: always() && steps.sanitize.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            Artifacts/
-            Builds/Android/*.apk
+            Artifacts/build-metadata.json
+            Artifacts/editmode.xml
+            Artifacts/EditMode.log
+            Artifacts/Android.log
+            ${{ steps.build.outcome == 'success' && 'Artifacts/apk.sha256' || '' }}
+            ${{ steps.build.outcome == 'success' && 'Builds/Android/pudge-wars-ar.apk' || '' }}
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error

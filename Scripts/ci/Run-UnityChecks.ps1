@@ -27,8 +27,17 @@ try {
 
     $testReport = Join-Path $artifactPath 'editmode.xml'
     Remove-Item -LiteralPath $testReport -Force -ErrorAction SilentlyContinue
-    unity test $projectPath --mode EditMode --output $testReport --timeout 600 -- -nographics 2>&1 |
-        Tee-Object -FilePath (Join-Path $artifactPath 'EditMode.log')
+    # Windows PowerShell wraps native stderr in ErrorRecord even for normal Unity progress.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        unity test $projectPath --mode EditMode --output $testReport --timeout 1200 -- -nographics 2>&1 |
+            ForEach-Object { $_.ToString() } |
+            Out-File -LiteralPath (Join-Path $artifactPath 'EditMode.log') -Encoding utf8 -ErrorAction Stop
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Unity EditMode tests failed.' }
     if (-not (Test-Path -LiteralPath $testReport)) { throw 'Unity produced no test report.' }
     [xml]$report = Get-Content -LiteralPath $testReport
@@ -37,6 +46,7 @@ try {
         throw 'The NUnit report must contain a nonempty, successful test run.'
     }
 
+    Write-Output "EditMode: $($run.total) tests passed."
     if (-not $TestsOnly) {
         unity build $projectPath --target Android --execute-method Game.Editor.CiBuild.BuildAndroid --output Builds/Android/pudge-wars-ar.apk --log-file (Join-Path $artifactPath 'Android.log') --no-tail
         if ($LASTEXITCODE -ne 0) { throw 'Unity Android build failed.' }
