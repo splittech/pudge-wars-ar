@@ -11,6 +11,39 @@ namespace Game.Tests.EditMode
 {
     public sealed class MovementPredictionTests
     {
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void Receive_DelayedAction_ReportsCorrectionThenConvergesAfterAcknowledgement(int delayTicks)
+        {
+            MovementPredictor value = Predictor();
+            value.Move(new Vector2(-2, 0), 1);
+            for (int i = 0; i < delayTicks; i++)
+            {
+                value.Step(out _);
+            }
+
+            // The server has not received the action yet, so the same tick legitimately differs.
+            Assert.That(value.Receive(Snapshot((uint)delayTicks)), Is.True);
+            Assert.That(value.Error, Is.EqualTo(delayTicks * 0.1f).Within(0.00001f));
+
+            for (int i = 0; i < 3; i++)
+            {
+                value.Step(out _);
+            }
+
+            MovementSnapshot acknowledged = Snapshot((uint)delayTicks + 1, (uint)delayTicks + 1, -3.9f);
+            acknowledged.ActionSequence = 1;
+            acknowledged.MoveTarget = new Vector2(-2, 0);
+
+            Assert.That(value.Receive(acknowledged), Is.True);
+            Assert.That(value.Error, Is.LessThanOrEqualTo(0.01f));
+            Assert.That(value.Position.x, Is.EqualTo(-3.7f).Within(0.00001f));
+            Assert.That(value.Tick, Is.EqualTo(delayTicks + 3));
+            value.Step(out MovementFrame next);
+            Assert.That(next.HasMoveTarget, Is.False);
+        }
+
         [Test]
         public void Receive_LostThenReorderedSnapshots_ReconcilesAndIgnoresOldState()
         {

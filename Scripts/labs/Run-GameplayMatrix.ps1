@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('smoke', 'prediction', 'combat', 'reconnect', 'autofill', 'economy', 'clash')][string]$Series = 'smoke',
+    [ValidateSet('smoke', 'prediction', 'combat', 'reconnect', 'autofill', 'economy', 'clash', 'lobby')][string]$Series = 'smoke',
     [string]$PlayerPath = 'Builds/LaboratoryGameplay/PudgeLaboratory.exe',
     [ValidateRange(1, 4)][int]$ParallelCases = 2,
     [ValidateRange(1024, 65000)][int]$BasePort = 17777,
@@ -40,9 +40,10 @@ if ($Series -eq 'prediction') {
     if ($Series -eq 'reconnect') { $scenario = 'reconnect'; $duration = 55 }
     if ($Series -eq 'autofill') { $scenario = 'autofill'; $duration = 500 }
     if ($Series -eq 'economy') { $scenario = 'economy'; $duration = 500 }
+    if ($Series -eq 'lobby') { $scenario = 'economy'; $duration = 500 }
     if ($Series -eq 'clash') { $scenario = 'clash'; $duration = 45 }
     $configurations += [pscustomobject]@{ Scenario=$scenario; Prediction='on'; Rtt=0; Input=30; Snapshot=30; Loss=0; Weapon='projectile'; Duration=$duration }
-    if ($Series -eq 'economy') { $configurations[0].Weapon = 'instant' }
+    if ($Series -eq 'economy' -or $Series -eq 'lobby') { $configurations[0].Weapon = 'instant' }
 }
 if ($StartCase -gt 0) { $configurations = @($configurations | Select-Object -Skip $StartCase) }
 if ($CaseLimit -gt 0) { $configurations = @($configurations | Select-Object -First $CaseLimit) }
@@ -55,6 +56,7 @@ try {
         $active = @()
         for ($offset = 0; $offset -lt $ParallelCases -and $batch + $offset -lt $configurations.Count; $offset++) {
             $index = $batch + $offset
+            $port = $BasePort + $StartCase + $index
             $configuration = $configurations[$index]
             $name = '{0:D2}-{1}-{2}-rtt{3}-input{4}-snap{5}-loss{6}' -f $index,$configuration.Weapon,$configuration.Prediction,$configuration.Rtt,$configuration.Input,$configuration.Snapshot,$configuration.Loss
             $caseDirectory = Join-Path $destination $name
@@ -64,8 +66,9 @@ try {
                 '--lab-input-hz', $configuration.Input, '--lab-snapshot-hz', $configuration.Snapshot,
                 '--lab-rtt-ms', $configuration.Rtt, '--lab-loss-percent', $configuration.Loss,
                 '--lab-weapon', $configuration.Weapon, '--lab-route', 'off',
-                '--sessionlab-port', ($BasePort + $offset), '--sessionlab-scenario', $configuration.Scenario,
+                '--sessionlab-port', $port, '--sessionlab-scenario', $configuration.Scenario,
                 '--sessionlab-duration', $configuration.Duration, '--sessionlab-output', ('"' + $caseDirectory + '"'))
+            if ($Series -eq 'lobby') { $common += @('--sessionlab-results', 'lobby') }
             if ($configuration.Scenario -eq 'movement') {
                 $routeIndex = [Array]::IndexOf($common, '--lab-route')
                 $common[$routeIndex + 1] = 'on'
@@ -80,7 +83,7 @@ try {
             $clientArguments = $common + @('--sessionlab-role', 'client', '-logFile', ('"' + (Join-Path $caseDirectory 'client.log') + '"'))
             $clientProcess = Start-Process -FilePath $player -ArgumentList $clientArguments -WindowStyle Hidden -PassThru
             $allProcesses += $clientProcess
-            $active += [pscustomobject]@{ Directory=$caseDirectory; Configuration=$configuration; StartedUtc=$startedUtc; Host=$hostProcess; Client=$clientProcess; Port=($BasePort + $offset) }
+            $active += [pscustomobject]@{ Directory=$caseDirectory; Configuration=$configuration; StartedUtc=$startedUtc; Host=$hostProcess; Client=$clientProcess; Port=$port }
             Write-Output "Started $Series $name"
         }
 

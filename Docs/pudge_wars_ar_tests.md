@@ -1,5 +1,7 @@
 # Стиль EditMode-тестов
 
+Последний полный локальный прогон 17.12.2026: **660/660 Passed**, XML `Artifacts/laboratory-completion/editmode-resumed-final.xml`, [компактная сводка](Reports/Labs/Acceptance20261217/editmode-summary.json). Включены три проверки задержанного действия: ненулевая коррекция до сверки и сходимость после подтверждения/replay. Первый аварийный старт Mono не является тестовым результатом. [Сетевая и Android-приёмка](Reports/Labs/local_acceptance_2026-12-16.md) учитываются отдельно.
+
 Тесты находятся в Assets/Game/Tests/Edit Mode. Принят стиль примеров разработчика:
 
 - Имена: Method_Condition_ExpectedResult.

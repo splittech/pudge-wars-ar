@@ -1,0 +1,31 @@
+{
+    "checkedUtc":  "2026-12-11T20:07:28.0464806Z",
+    "protocol":  20,
+    "unity":  "6000.6.5f1",
+    "commit":  "7625828692aabb641fe082d7b10c20625211f00c",
+    "workingTree":  "uncommitted",
+    "android":  {
+                    "sha256":  "4434F1ECEE653CE9A8DDC9B3547A7F8E25380DB42CD70A93FD269F34C20518C3",
+                    "bytes":  80324257,
+                    "source":  "final Lab08 source, EditMode 650/650",
+                    "path":  "Builds/Android/pudge-wars-ar.apk",
+                    "lastWriteUtc":  "2026-12-11T20:06:25.0562297Z",
+                    "architecture":  "ARM64 lib/arm64-v8a/libil2cpp.so",
+                    "exitCode":  0,
+                    "signatureVerified":  true,
+                    "nativeEntries":  [
+                                          "lib/arm64-v8a/libil2cpp.so"
+                                      ]
+                },
+    "windows":  {
+                    "exitCode":  0,
+                    "path":  "Builds/Laboratory/PudgeLoad.exe",
+                    "sha256":  "B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436",
+                    "source":  "final Lab08 source with independent 60 FPS",
+                    "lastWriteUtc":  "2026-12-11T15:24:50.9114812Z",
+                    "buildGuid":  "8c09517ba0114802b8478b73343492b3",
+                    "netAssemblySha256":  "807723FF2C64CD141FC2DE97D2609F80C5BFE55AE983F620316E5F30FFCC884C"
+                },
+    "adb":  "no devices attached",
+    "unityCli":  "1.0.1"
+}

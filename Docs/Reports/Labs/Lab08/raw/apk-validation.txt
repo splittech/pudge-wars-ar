@@ -1,0 +1,1 @@
+apksigner verify: Passed, APK Signature Scheme v2; ARM64 libil2cpp.so present; adb devices -l: no devices; build exit 0; local LicensingClient validation warning did not fail build.

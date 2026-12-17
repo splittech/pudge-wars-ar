@@ -1,0 +1,18 @@
+﻿{
+    "testKind":  "local-loopback",
+    "processesPerSeries":  11,
+    "separateClientConnections":  10,
+    "targetCount":  100,
+    "seed":  12345,
+    "simulationHz":  30,
+    "mirrorSendRate":  30,
+    "warmupSeconds":  10,
+    "captureSeconds":  60,
+    "repeats":  3,
+    "logicalProcessors":  16,
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "rendering":  "-batchmode -nographics",
+    "roles":  "one dedicated server, ten client processes",
+    "buildGuid":  "270bb49766024de1a4f16b9642fedad6",
+    "poseScaleRuntimeAcceptance":  "pending"
+}

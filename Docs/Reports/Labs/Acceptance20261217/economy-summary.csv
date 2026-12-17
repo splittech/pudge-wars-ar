@@ -1,0 +1,3 @@
+﻿"case","role","complete","phases","build_guid","stable_local_id","reconnect_verified","duplicate_players","identical_repeated_rows","statistics_samples","statistics_mismatches","statistics_unresolved_after_2s","reset_samples","reset_invalid","maximum_level","reset_final_invalid","accepted_purchases","enemy_kill_notices","hook_hit_events"
+"00-instant-on-rtt0-input30-snap30-loss0","host","True","Lobby>Placement>Countdown>Playing>Results>Countdown>Playing","37f6295ed72145248f339382e25eb2e1","True","False","0","1","998","4","0","8","0","4","0","0","13","0"
+"00-instant-on-rtt0-input30-snap30-loss0","client","True","Lobby>Placement>Countdown>Playing>Results>Countdown>Playing","37f6295ed72145248f339382e25eb2e1","True","True","0","2","962","0","0","8","0","4","0","4","13","0"

@@ -1,0 +1,17 @@
+﻿{
+    "path":  "Builds/Android/pudge-wars-ar-final.apk",
+    "sha256":  "F3AB178FA1ACF0E76D8F0896DE12EA2D18EB5B1F27E8689F68864ABC99034707",
+    "bytes":  99422934,
+    "last_write_utc":  "2026-12-16T18:38:43.4226939Z",
+    "unity":  "6000.6.5f1",
+    "backend":  "IL2CPP",
+    "abi":  "arm64-v8a",
+    "package":  "com.splittech.pudgewarsar",
+    "min_sdk":  29,
+    "target_sdk":  36,
+    "signature_verified":  true,
+    "installed_on_device":  false,
+    "source_commit":  "82ca0643b8740fc0e2dd66b12497931c53fd334f",
+    "dirty_worktree":  true,
+    "log":  "Artifacts/laboratory-completion/Android-resumed.log"
+}

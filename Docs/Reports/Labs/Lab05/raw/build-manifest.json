@@ -1,0 +1,11 @@
+﻿{
+    "buildGuid":  "270bb49766024de1a4f16b9642fedad6",
+    "protocol":  18,
+    "commit":  "7625828692aabb641fe082d7b10c20625211f00c",
+    "workspaceDirty":  true,
+    "player":  "Builds/Laboratory/PudgeLoad.exe",
+    "playerFileUtc":  "2026-12-11T15:24:50.9114812Z",
+    "playerSha256":  "B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436",
+    "netAssemblySha256":  "5B6326A5381A185283D3554CA456955576D152C96E9AC827B588977E0A75E319",
+    "command":  "unity run C:/Dev/Unity/pudge-wars-ar --timeout 600 -- -buildTarget Win64 -executeMethod Game.Editor.LoadTestSceneBuilder.BuildWindows"
+}

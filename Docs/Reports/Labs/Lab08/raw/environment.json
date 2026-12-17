@@ -1,0 +1,26 @@
+{
+    "checkedUtc":  "2026-12-11T18:58:13.5785568Z",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "processor":  {
+                      "Name":  "13th Gen Intel(R) Core(TM) i5-13500H",
+                      "NumberOfCores":  12,
+                      "NumberOfLogicalProcessors":  16
+                  },
+    "memory":  {
+                   "TotalPhysicalMemory":  16869351424
+               },
+    "transport":  "KCP 7777 loopback",
+    "connections":  10,
+    "serverProcesses":  1,
+    "clientProcesses":  10,
+    "graphics":  "-batchmode -nographics",
+    "frameCap":  60,
+    "seed":  12345,
+    "simulationHz":  30,
+    "imposedRttMs":  0,
+    "imposedLossPercent":  0,
+    "warmupSeconds":  10,
+    "captureSeconds":  60,
+    "repeats":  3,
+    "metrics":  "Main Thread includes frame wait; GC bytes/frame; no Android or GPU inference"
+}

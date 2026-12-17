@@ -1,0 +1,5 @@
+0x000001971A09443B (System) System.Net.Sockets.Socket:AcceptAsync (System.Net.Sockets.SocketAsyncEventArgs)
+0x0000019719FD856B (UnityEditor.CoreModule) UnityEditor.BuildReportRestService:RunServer ()
+0x0000019719FD672B (UnityEditor.CoreModule) UnityEditor.BuildReportRestService:RunServerWithRetries (int)
+0x0000019719FD63D3 (UnityEditor.CoreModule) UnityEditor.BuildReportRestService:<OnEnable>b__13_0 ()
+A crash has been intercepted by the crash handler. For call stack and other details, see the latest crash report generated in:

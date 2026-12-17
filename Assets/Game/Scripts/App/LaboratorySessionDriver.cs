@@ -27,6 +27,7 @@ namespace Game.App
         private MatchStateNet _killState;
         private string _role;
         private string _scenario;
+        private string _resultsAction;
         private double _started;
         private double _playingSince = double.NaN;
         private double _nextSample;
@@ -42,6 +43,7 @@ namespace Game.App
         private bool _roomSubmitted;
         private bool _roomConfirmed;
         private bool _rematchSent;
+        private bool _lobbyRequested;
         private bool _leaveRequested;
         private double _leaveRequestedAt;
         private AuthCode _expectedAuth;
@@ -76,11 +78,13 @@ namespace Game.App
         {
             _role = Option("--sessionlab-role", "client");
             _scenario = Option("--sessionlab-scenario", "movement");
+            _resultsAction = Option("--sessionlab-results", "rematch");
             _duration = double.Parse(Option("--sessionlab-duration", "220"), CultureInfo.InvariantCulture);
             if ((_role != "host" && _role != "client")
                 || (_scenario != "movement" && _scenario != "combat" && _scenario != "reconnect"
                     && _scenario != "autofill" && _scenario != "admission"
                     && _scenario != "economy" && _scenario != "clash")
+                || (_resultsAction != "rematch" && _resultsAction != "lobby")
                 || !double.IsFinite(_duration) || _duration < 10 || _duration > 900)
             {
                 throw new ArgumentException("Invalid laboratory session arguments.");
@@ -176,7 +180,16 @@ namespace Game.App
             if ((_scenario == "autofill" || _scenario == "economy")
                 && _role == "host" && state.Summary.Phase == MatchPhase.Results && !_rematchSent)
             {
-                local.Rematch();
+                if (_resultsAction == "lobby")
+                {
+                    local.ReturnToLobby();
+                    _lobbyRequested = true;
+                }
+                else
+                {
+                    local.Rematch();
+                }
+
                 _rematchSent = true;
             }
 
@@ -187,7 +200,8 @@ namespace Game.App
                 _readySent = true;
             }
 
-            if (_scenario != "autofill" && _role == "host" && state.Players.Count == 2 && state.CanStart)
+            if (!_lobbyRequested && _scenario != "autofill" && _role == "host"
+                && state.Players.Count == 2 && state.CanStart)
             {
                 local.StartMatch();
             }
