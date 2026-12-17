@@ -23,7 +23,11 @@ $headers = @{
 try {
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
     if ($Action -eq 'Dispatch') {
-        $body = @{ ref = $Branch } | ConvertTo-Json
+        $dispatch = @{ ref = $Branch }
+        if ($RunId -gt 0) {
+            $dispatch.inputs = @{ republish_run = "$RunId" }
+        }
+        $body = $dispatch | ConvertTo-Json
         Invoke-RestMethod -Method Post -Headers $headers -Uri ($api + '/actions/workflows/build.yml/dispatches') -Body $body -ContentType 'application/json' | Out-Null
         Write-Output "Dispatched build.yml on $Branch"
     } elseif ($Action -eq 'Download') {

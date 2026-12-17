@@ -54,6 +54,7 @@ Push-Location -LiteralPath $RunnerDirectory
 try {
     Register-PudgeRunner
     if (!$CheckOnly) {
+        $env:PUDGE_CI_ARCHIVE = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../Artifacts/laboratory-completion'))
         Write-Output "Wait for 'Listening for Jobs', then dispatch a trusted branch at https://github.com/$repository/actions/workflows/build.yml"
         & .\run.cmd
         if ($LASTEXITCODE -ne 0) { throw 'Runner exited unexpectedly. Check the local _diag directory.' }

@@ -6,9 +6,15 @@ on:
   pull_request:
     branches: [release]
   workflow_dispatch:
+    inputs:
+      republish_run:
+        description: 'Optional original run ID to republish from this PC without rebuilding'
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: unity-${{ github.workflow }}-${{ github.ref }}
@@ -25,7 +31,7 @@ jobs:
           exit 1
 
   verify-and-build:
-    name: EditMode and Android ARM64 APK
+    name: ${{ inputs.republish_run && 'Republish archived APK' || 'EditMode and Android ARM64 APK' }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 90
@@ -42,10 +48,27 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           clean: true
-          lfs: true
+          lfs: ${{ !inputs.republish_run }}
           persist-credentials: false
 
+      - name: Verify original run and restore local artifacts
+        id: restore
+        if: inputs.republish_run != ''
+        env:
+          ORIGINAL_RUN: ${{ inputs.republish_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:ORIGINAL_RUN -notmatch '^[1-9][0-9]{0,18}$') { throw 'Expected a numeric run ID.' }
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:ORIGINAL_RUN"
+          $run = Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          if ($run.path -ne '.github/workflows/build.yml' -or $run.event -notin 'push','workflow_dispatch') {
+            throw 'Only internal push and manual Android builds are supported.'
+          }
+          ./Scripts/ci/Copy-CiArtifacts.ps1 -Mode Restore -RunId $env:ORIGINAL_RUN -Commit $run.head_sha
+          "Reused $($run.html_url) at $($run.head_sha). No Unity tests or build ran here." | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
       - name: Verify local tools and record metadata
+        if: inputs.republish_run == ''
         id: prepare
         run: |
           git lfs fsck
@@ -71,6 +94,7 @@ jobs:
 
       - name: Restore dependencies, run EditMode and build APK
         id: build
+        if: inputs.republish_run == ''
         run: |
           ./Scripts/ci/Run-UnityChecks.ps1
           $apk = Get-Item Builds/Android/pudge-wars-ar.apk
@@ -78,24 +102,37 @@ jobs:
           (Get-FileHash $apk.FullName -Algorithm SHA256).Hash | Set-Content Artifacts/apk.sha256 -Encoding ASCII
 
       - name: Verify dependency locks were preserved
+        id: locks
+        if: steps.build.outcome == 'success'
         run: git diff --exit-code -- Packages/manifest.json Packages/packages-lock.json Assets/packages.config Assets/NuGet.config .config/dotnet-tools.json
 
       - name: Sanitize Unity logs
         id: sanitize
-        if: always() && steps.prepare.outcome == 'success'
+        if: "!cancelled() && (steps.prepare.outcome == 'success' || steps.restore.outcome == 'success')"
         run: ./Scripts/ci/Protect-UnityLog.ps1 -Path @('Artifacts/EditMode.log', 'Artifacts/Android.log')
 
-      - name: Upload reports and successful APK
-        if: always() && steps.sanitize.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Preserve verified build outside the runner checkout
+        if: steps.locks.outcome == 'success' && steps.sanitize.outcome == 'success'
+        run: ./Scripts/ci/Copy-CiArtifacts.ps1 -Mode Save -RunId $env:GITHUB_RUN_ID -Commit $env:GITHUB_SHA
+
+      - name: Upload reports
+        if: "!cancelled() && steps.sanitize.outcome == 'success'"
+        uses: ./.github/actions/upload-retry
         with:
-          name: android-${{ github.run_id }}-${{ github.run_attempt }}
+          name: reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             Artifacts/build-metadata.json
             Artifacts/editmode.xml
             Artifacts/EditMode.log
             Artifacts/Android.log
-            ${{ steps.build.outcome == 'success' && 'Artifacts/apk.sha256' || '' }}
-            ${{ steps.build.outcome == 'success' && 'Builds/Android/pudge-wars-ar.apk' || '' }}
-          retention-days: 30
-          if-no-files-found: error
+
+      - name: Upload APK and checksum
+        if: "!cancelled() && steps.sanitize.outcome == 'success' && (steps.locks.outcome == 'success' || steps.restore.outcome == 'success')"
+        uses: ./.github/actions/upload-retry
+        with:
+          name: android-${{ github.run_id }}-${{ github.run_attempt }}
+          compression: '0'
+          path: |
+            Artifacts/build-metadata.json
+            Artifacts/apk.sha256
+            Builds/Android/pudge-wars-ar.apk

@@ -16,6 +16,8 @@ function global:unity {
         if ($global:Lab08Case -eq 'test-exit') { $global:LASTEXITCODE = 8 }
     } elseif ($args[0] -eq 'build') {
         $global:Lab08BuildCalls++
+        Write-Output '[ 940/2082 16s] C_Android_arm64 private-path-sentinel'
+        Write-Output '[2082/2082  0s] Done'
         $global:LASTEXITCODE = 0
         if ($global:Lab08Case -eq 'build-exit') { $global:LASTEXITCODE = 6 }
     } else { throw 'Unexpected fake CLI command' }
@@ -38,8 +40,14 @@ try {
         $global:Lab08BuildCalls = 0
         $failed = $false
         try {
-            & (Join-Path $PSScriptRoot 'Run-UnityChecks.ps1') -SkipRestore -ArtifactDirectory ('Temp/Lab08Gate/' + $caseName)
+            $messages = & (Join-Path $PSScriptRoot 'Run-UnityChecks.ps1') -SkipRestore -ArtifactDirectory ('Temp/Lab08Gate/' + $caseName) 6>&1
         } catch { $failed = $true }
+        if ($caseName -eq 'success' -and !$failed) {
+            $output = $messages -join "`n"
+            if ($output -notmatch '940/2082' -or $output -notmatch '2082/2082' -or $output -match 'private-path-sentinel') {
+                throw 'Expected only the build counters in the progress output.'
+            }
+        }
         $expectFailure = $caseName -ne 'success'
         $expectBuilds = 0
         if ($caseName -eq 'build-exit' -or $caseName -eq 'success') { $expectBuilds = 1 }

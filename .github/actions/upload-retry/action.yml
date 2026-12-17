@@ -1,0 +1,57 @@
+name: Upload with retries
+description: Retry one artifact independently after a failed transfer.
+inputs:
+  name:
+    description: Unique artifact name
+    required: true
+  path:
+    description: Files to publish
+    required: true
+  compression:
+    description: ZIP compression level
+    default: '6'
+runs:
+  using: composite
+  steps:
+    - name: Upload attempt 1
+      id: try1
+      continue-on-error: true
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        compression-level: ${{ inputs.compression }}
+        retention-days: 30
+        overwrite: true
+        if-no-files-found: error
+    - name: Back off before attempt 2
+      if: ${{ steps.try1.outcome == 'failure' }}
+      shell: powershell
+      run: Start-Sleep -Seconds 10
+    - name: Upload attempt 2
+      id: try2
+      if: ${{ steps.try1.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        compression-level: ${{ inputs.compression }}
+        retention-days: 30
+        overwrite: true
+        if-no-files-found: error
+    - name: Back off before attempt 3
+      if: ${{ steps.try2.outcome == 'failure' }}
+      shell: powershell
+      run: Start-Sleep -Seconds 30
+    - name: Upload attempt 3
+      id: try3
+      if: ${{ steps.try2.outcome == 'failure' }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        compression-level: ${{ inputs.compression }}
+        retention-days: 30
+        overwrite: true
+        if-no-files-found: error

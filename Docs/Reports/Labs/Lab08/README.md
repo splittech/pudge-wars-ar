@@ -37,7 +37,7 @@ CI guard проверен скриптом `Scripts/ci/Test-UnityChecks.ps1`: н
 
 [Облачный запуск](https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307) остановился при импорте Personal. Теперь используется активация через Hub на Windows.
 
-[Первый запуск на ПК](https://github.com/splittech/pudge-wars-ar/actions/runs/50063008905) прошёл checkout. Windows заблокировала PowerShell до проверки лицензии. Для процессов задания добавлен RemoteSigned. Локально прошли actionlint, проверка очистки логов и шесть сценариев CI.
+[Запуск 50070744135](https://github.com/splittech/pudge-wars-ar/actions/runs/50070744135) на Windows прошёл проверку лицензии, 660/660 EditMode, сборку APK (70 039 655 байт), проверку зависимостей и очистку логов. Передача в хранилище завершилась ECONNRESET. Добавлены отдельные загрузки с повторами и [публикация из архива](../../../ci.md). Восстановление исходного APK проверено локально.
 
 Осталось получить успешный Actions run, скачать артефакт, установить APK на Android и проверить отказы тестов и сборки в отдельной ветке.
 

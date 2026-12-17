@@ -25,6 +25,7 @@ try {
         }
     }
 
+    Write-Host 'Starting Unity import and EditMode tests...'
     $testReport = Join-Path $artifactPath 'editmode.xml'
     Remove-Item -LiteralPath $testReport -Force -ErrorAction SilentlyContinue
     # Windows PowerShell wraps native stderr in ErrorRecord even for normal Unity progress.
@@ -46,10 +47,27 @@ try {
         throw 'The NUnit report must contain a nonempty, successful test run.'
     }
 
-    Write-Output "EditMode: $($run.total) tests passed."
+    Write-Host "EditMode: $($run.total) tests passed."
     if (-not $TestsOnly) {
-        unity build $projectPath --target Android --execute-method Game.Editor.CiBuild.BuildAndroid --output Builds/Android/pudge-wars-ar.apk --log-file (Join-Path $artifactPath 'Android.log') --no-tail
+        Write-Host 'Starting Android ARM64 build...'
+        $lastUpdate = [DateTime]::MinValue
+        try {
+            $ErrorActionPreference = 'Continue'
+            unity build $projectPath --target Android --execute-method Game.Editor.CiBuild.BuildAndroid --output Builds/Android/pudge-wars-ar.apk --log-file (Join-Path $artifactPath 'Android.log') 2>&1 |
+                ForEach-Object {
+                    # Only publish counters, never raw Editor output.
+                    if ($_.ToString() -match '\[\s*(\d+)/(\d+)\s' -and
+                        (([DateTime]::UtcNow - $lastUpdate).TotalSeconds -ge 30 -or $Matches[1] -eq $Matches[2])) {
+                        Write-Host "Android build tasks: $($Matches[1])/$($Matches[2])"
+                        $lastUpdate = [DateTime]::UtcNow
+                    }
+                }
+        }
+        finally {
+            $ErrorActionPreference = $previousPreference
+        }
         if ($LASTEXITCODE -ne 0) { throw 'Unity Android build failed.' }
+        Write-Host 'Unity Android build completed.'
     }
 }
 finally {
