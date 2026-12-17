@@ -4,7 +4,7 @@
 
 TDD 1.77, протокол 20. Итоговый C#-набор: **660/660 EditMode Passed**. Windows development Player и Android ARM64 IL2CPP APK собраны успешно; подпись APK проверена. Реальные локальные economy/reconnect/rematch, autofill, возврат в Lobby и ClientRpc клэша/попадания подтверждены. L02-04 и L09-01 закрыты по [приёмке](Reports/Labs/local_acceptance_2026-12-16.md); [метаданные APK](Reports/Labs/Acceptance20261217/android-build.json).
 
-`error_units` измеряется до reconciliation; [результаты ЛР 3](Reports/Labs/Lab03/results.md) сохраняют исходные значения и объясняют отличие от порога после сверки. Дополнительные тесты задержанного действия проходят. Android-устройства, второй LAN-ПК и облачный CI по подтверждённому указанию пользователя недоступны; соответствующие критерии не закрыты. Состояние матрицы оружия и полный список оставшихся проверок ведутся в приёмке и [трекере](laboratory_completion_plan.md). Ниже — история предыдущих этапов.
+`error_units` измеряется до reconciliation; [результаты ЛР 3](Reports/Labs/Lab03/results.md) сохраняют исходные значения и объясняют отличие от порога после сверки. Дополнительные тесты задержанного действия проходят. Android-устройства и второй LAN-ПК недоступны. Приёмка [Windows CI](ci.md) продолжается. Состояние матрицы оружия и полный список оставшихся проверок ведутся в приёмке и [трекере](laboratory_completion_plan.md). Ниже — история предыдущих этапов.
 
 ## Актуализация лабораторных 16.12.2026
 
@@ -842,13 +842,13 @@ TDD 1.77, протокол 20. Итоговый C#-набор: **660/660 EditMod
 
 ### 6.7 CI и артефакты (FR-NET-18)
 
-Реализация 30.11.2026: workflow с Unity CLI, `Game.Editor.CiBuild.BuildAndroid`, закреплённый NuGetForUnity CLI и общий `Scripts/ci/Run-UnityChecks.ps1` с проверкой NUnit XML. EditMode: 569/569 Passed. [Настройка Personal](ci.md), обновлено 01.12.2026: экспериментальный отдельный импорт `.ulf` через Editor, затем CLI для тестов/сборки; нужны UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD. Реальные GitHub-прогоны ожидают настройки секретов, активация на облачном runner пока не подтверждена.
+17.12.2026. [Windows self-hosted runner](ci.md) использует локальную активацию Unity Hub и отдельную рабочую копию. Первый запуск остановился на политике PowerShell. Добавлен RemoteSigned для процессов задания. Сквозная проверка остаётся открытой.
 
 Локальный Android IL2CPP/ARM64 Development APK через новую точку сборки создан успешно, код завершения 0; actionlint прошёл. Это подтверждает локальную сборку, но не закрывает приёмку GitHub Actions.
 
-- [x] .github/workflows/build.yml: pull_request и push main; Unity 6000.6.5f1, восстановление закреплённых UPM/NuGet и Git LFS.
+- [x] `.github/workflows/build.yml` запускается вручную, на внутренних PR и push в `release`. Используются Unity 6000.6.5f1, восстановление UPM/NuGet и Git LFS.
 - [x] EditMode шаг с NUnit XML; любой упавший тест завершает проверку ошибкой.
-- [x] После успешных тестов — Android IL2CPP/ARM64 development APK; лицензия в Secrets, APK с debug-подписью временного runner.
+- [x] После успешных тестов собирается Android IL2CPP/ARM64 Development APK с локальной debug-подписью.
 - [x] upload-artifact: XML, Editor/build logs и APK с commit/build metadata, retention 30 дней. Сборочная ошибка не маскируется.
 - [x] Безопасная обработка внешних PR без секретов: явный статус необходимости доверенного запуска, без исполнения недоверенного кода с привилегированными секретами.
 - [ ] Проверить успешный workflow, намеренное падение теста/сборки и доступность артефактов; телефонная ARCore/Wi-Fi проверка остаётся ручной.

@@ -11,6 +11,6 @@
 | [5](Lab05/README.md) | AOI и Windows load-стенд; полная матрица, 99 CSV | Android/AR-приёмка; общий NFR-03 отдельно |
 | [6](Lab06/README.md) | Reconnect с сохранением Gameplay/anchor | Два Android, реальные обрывы |
 | [7](Lab07/README.md) | Quick join и автозаполнение RoomFreeForAll | Несколько LAN-объявлений и Android |
-| [8](Lab08/README.md) | Half, частоты, профилирование; 20 полных конфигураций, 660 CSV; локальный ARM64 APK с проверенной подписью | Облачная активация Unity, успешный Actions artifact, установка на Android, реальные отрицательные CI-прогоны |
+| [8](Lab08/README.md) | Half, частоты, профилирование; 20 полных конфигураций, 660 CSV; локальный ARM64 APK с проверенной подписью | Успешный запуск [Windows CI](../../ci.md) с артефактом, установка на Android, реальные отрицательные CI-прогоны |
 
 ЛР 8: [численные таблицы](Lab08/results.md), [XML](Lab08/raw/editmode.xml), [APK manifest](Lab08/raw/build-manifest.json). Нагрузочные loopback-замеры не закрывают сетевую приёмку боя/AR. Подключённых Android по последней проверке adb нет. Последний облачный run остановился на импорте Personal .ulf до тестов и сборки; секреты не изменялись.

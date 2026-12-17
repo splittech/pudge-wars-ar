@@ -1,6 +1,6 @@
 # ЛР 8 — профилирование и Android CI
 
-Актуализация 17.12.2026: итоговый локальный Android ARM64 IL2CPP APK собран успешно после 660/660 EditMode Passed; [параметры и SHA256](../Acceptance20261217/android-build.json). Подпись APK проверена. Облачный CI не перезапускался по указанию пользователя; установка на Android остаётся открытой.
+Актуализация 17.12.2026: итоговый локальный Android ARM64 IL2CPP APK собран успешно после 660/660 EditMode Passed; [параметры и SHA256](../Acceptance20261217/android-build.json). Подпись APK проверена. Для проверки GitHub Actions используется [одноразовый Windows runner](../../../ci.md). Установка на Android остаётся открытой.
 
 12.12.2026. Рабочая копия без нового commit. Полная локальная матрица выполнена; успешный облачный run и установка на Android остаются открытыми.
 
@@ -33,13 +33,13 @@ Baseline: 10/25/50/100 целей × 10/20/30/60 Гц, float/all (16 конфи�
 
 CI guard проверен скриптом `Scripts/ci/Test-UnityChecks.ps1`: ненулевой exit тестов, Failed/пустой/отсутствующий XML не запускают build; ошибка build сохраняет неуспех; positive fixture допускает ровно один build. [Результаты](raw/ci-guard-fixtures.txt). Это подмена CLI для проверки управления потоком, без настоящего APK или GitHub job.
 
-## Облачный CI — проверенная доступность и блокировка
+## Приёмка GitHub Actions
 
-Read-only GitHub API подтвердил доступ к репозиторию и workflow, наличие секретов UNITY_LICENSE/UNITY_EMAIL/UNITY_PASSWORD (значения не читались/не выводились). Последний [run 46477228969](https://github.com/splittech/pudge-wars-ar/actions/runs/46477228969) завершился failure на **Activate Personal license (experimental)**. Безопасное сообщение job: Personal .ulf import failed; Tests and build were not started (exit 1). Это не успешная сборка. Существующая локальная лицензия не заменяет активацию runner; секреты не изменялись, локальный .ulf не пересылался.
+[Облачный запуск](https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307) остановился при импорте Personal. Теперь используется активация через Hub на Windows.
 
-Workflow уже имеет push/PR release и workflow_dispatch, последовательные тесты → APK и upload always с хранением 30 дней. Запись metadata перенесена перед активацией, чтобы даже отказ лицензии имел ссылку/run/commit/version. XML обязан быть непустым и успешным. Скрипт Run-UnityChecks поддерживает отдельный каталог артефактов для изолированных guard fixtures.
+[Первый запуск на ПК](https://github.com/splittech/pudge-wars-ar/actions/runs/50063008905) прошёл checkout. Windows заблокировала PowerShell до проверки лицензии. Для процессов задания добавлен RemoteSigned. Локально прошли actionlint, проверка очистки логов и шесть сценариев CI.
 
-Для завершения: подготовить проверяемый remote commit, исправить активацию лицензии на runner, выполнить настоящий Actions run, скачать artifact, установить APK на Android; затем в отдельной тестовой ветке проверить падение теста и сборки. Эти действия не подменены mock-проверками. Незакоммиченные изменения пользователя не отправлялись автоматически.
+Осталось получить успешный Actions run, скачать артефакт, установить APK на Android и проверить отказы тестов и сборки в отдельной ветке.
 
 ## Результаты
 

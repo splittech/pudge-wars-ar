@@ -1,69 +1,42 @@
-# CI/CD
+# Android CI на Windows
 
-Workflow: `.github/workflows/build.yml`. Запускается на push в `release`, PR в `release` и вручную через Actions → Unity Android CI → Run workflow. Используется облачный `ubuntu-22.04`, официальный Unity CLI и Editor 6000.6.5f1 с Android-модулями.
+[Unity Android CI](https://github.com/splittech/pudge-wars-ar/actions/workflows/build.yml) запускается вручную, при push в `release` и для внутренних PR в `release`. Обычный push в рабочую ветку не запускает сборку. Конфигурация находится в [.github/workflows/build.yml](../.github/workflows/build.yml).
 
-15.12.2026: реальный [run 49586179307](https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307) ветки `codex/laboratory-completion-20261215`, commit 313c38b, прошёл checkout/LFS/NuGet/подготовку runner/установку CLI и Editor, но завершился failure на Activate Personal license. Тесты и Android build не запускались. Пользователь попросил пока оставить облачную активацию заблокированной. Успешный CI и отрицательные прогоны не считаются выполненными.
+## Подготовка ПК
 
-`Scripts/ci/Protect-UnityLog.ps1` очищает служебные accessToken/password/username/serial/manualLicenseFile и Authorization Bearer из Unity-логов перед публикацией. Очистка выполняется в finally локального CI-скрипта и отдельным always-шагом workflow; при ошибке очистки artifact upload не выполняется. Проверка очистки использует синтетические значения, не настоящие учётные данные.
+- Windows x64, Windows PowerShell 5.1, Git с LFS и Credential Manager, .NET SDK 10 и Unity CLI в PATH.
+- Unity 6000.6.5f1 с Android Build Support, SDK, NDK и OpenJDK. Войдите в Unity Hub и активируйте Personal под тем же пользователем Windows. Workflow проверяет локальную лицензию. Загрузка .ulf и секреты UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD больше не используются.
+- Распакуйте официальный Windows x64 runner из [настроек репозитория](https://github.com/splittech/pudge-wars-ar/settings/actions/runners) в отдельный каталог `C:\Dev\PudgeRunner`. На текущем ПК пакет уже установлен. Для другого пути передайте скрипту `-RunnerDirectory`. Регистрацию выполняет скрипт.
+- Git Credential Manager должен вернуть для github.com учётные данные администратора репозитория с доступом к регистрации runner и чтению настроек Actions. Скрипт получает временный токен регистрации и удаляет его из окружения перед запуском listener.
 
-Общая точка запуска тех же проверок локально:
+## Ручной запуск
+
+1. Проверьте ветку, код и очередь Actions. Запустите из корня проекта в PowerShell.
 
 ```powershell
-./Scripts/ci/Run-UnityChecks.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Scripts\ci\Start-Runner.ps1
 ```
 
-Требуются Unity CLI, Unity 6000.6.5f1 с Android Build Support (SDK, NDK, OpenJDK), активированная лицензия, Git LFS и .NET SDK 10. Скрипт восстанавливает закреплённый NuGetForUnity CLI 4.5.0 и зависимости из `Assets/packages.config`, запускает EditMode и только после успешного непустого NUnit-отчёта собирает Development APK. Для NuGetForUnity, собранного под .NET 9, на время восстановления разрешён переход на установленный .NET 10.
+2. Дождитесь `Listening for Jobs`. Оставьте терминал открытым. На странице [Unity Android CI](https://github.com/splittech/pudge-wars-ar/actions/workflows/build.yml) нажмите **Run workflow**, выберите доверенную ветку с новой версией workflow и подтвердите запуск. Для ЛР 8 используйте `codex/laboratory-completion-20261215`.
+3. Проверьте задачу **EditMode and Android ARM64 APK** и скачайте артефакт на странице запуска. Статус задачи определяет GitHub. Нулевой код выхода listener возможен и при провале сборки.
+4. После одной задачи runner снимается с регистрации, в том числе при ошибке. Перед повтором запустите скрипт снова. Для автоматических триггеров запустите его до push или открытия PR.
 
-`-TestsOnly` пропускает сборку. `-SkipRestore` допустим после отдельного восстановления зависимостей. Скрипт возвращает ошибку при неуспешном завершении внешней команды, отсутствии отчёта или провале тестов.
+Параметр `-CheckOnly` проверяет наличие файлов, команд, политику внешних PR и очередь без регистрации. При непустой очереди проверьте задания, отмените только ненужные и заново запланируйте доверенный запуск после подключения. Если процесс остановлен до получения задания, проверьте регистрацию в Settings → Actions → Runners. Для уже зарегистрированного одноразового runner после проверки очереди можно возобновить ожидание через `C:\Dev\PudgeRunner\run.cmd` из каталога runner.
 
-- Отчёт: `Artifacts/editmode.xml`.
-- APK: `Builds/Android/pudge-wars-ar.apk`.
-- Логи Unity: `Artifacts/EditMode.log`, `Artifacts/Android.log`.
-- Сборка: `Game.Editor.CiBuild.BuildAndroid`, IL2CPP, ARM64, Development, debug-подпись. Включённые сцены берутся из EditorBuildSettings, первой должна быть Boot Scene. Локальные настройки сборки восстанавливаются в `finally`.
+## Ограничения безопасности
 
-## Активация облачного раннера
+Репозиторий публичный. В Settings → Actions → General требуется одобрение всех внешних авторов. В текущем workflow внешние PR получают отказ на GitHub-hosted машине. Сам PR может менять workflow, поэтому не одобряйте выполнение непроверенного кода. Runner принимает первое подходящее задание и имеет права пользователя Windows. Проверка очереди не гарантирует, что следующая задача принадлежит вам. Регистрация одноразовая, однако время ожидания задания не ограничено. Остановите ожидание через Ctrl+C, если запуск отложен.
 
-Используется экспериментальный импорт Personal `.ulf` отдельным запуском Unity Editor. Тесты и Android-сборка остаются на официальном Unity CLI. Проверка 12.12.2026: последний реальный run завершился ошибкой Activate Personal license (experimental); успешная активация не подтверждена. Переносимость локальной лицензии не гарантируется. Он основан на идее [активации Personal из документации GameCI](https://game.ci/docs/github/activation/), но GameCI Actions и Docker в этом workflow не используются.
+Используйте доверенный ПК и отдельный рабочий каталог. Параметр `--ephemeral` снимает регистрацию, но файлы в `_work` и `_diag` остаются на диске. Checkout очищает рабочую копию перед сборкой. Не храните в ней личные файлы. Системная политика PowerShell не меняется. Для процессов задания действует `RemoteSigned`.
 
-### Что сделать перед первым запуском
+## Проверка и результаты
 
-1. В Unity Hub войти в аккаунт с Personal и проверить лицензию в Settings → Licenses. Если лицензии нет, добавить бесплатную Personal через Add. Не возвращать и не удалять действующую локальную лицензию ради проверки.
-2. Найти `C:\ProgramData\Unity\Unity_lic.ulf`. Это скрытый системный каталог. Если файла нет, не создавать фиктивный файл: активация в Hub не всегда создаёт `.ulf`, тогда этот эксперимент пока запустить нечем.
-3. Открыть репозиторий GitHub → Settings → Secrets and variables → Actions → New repository secret. Добавить:
-   - `UNITY_LICENSE` — полное текстовое содержимое `.ulf`, без Base64 и дополнительных кавычек.
-   - `UNITY_EMAIL` — почта того же аккаунта Unity.
-   - `UNITY_PASSWORD` — пароль этого аккаунта Unity.
-4. Старый `UNITY_CI_SERIAL` больше не используется и может быть удалён. Не коммитить `.ulf` и не присылать пароль или файл в чат.
-5. Закоммитить workflow, `Scripts/ci/`, `.config/dotnet-tools.json`, `Assets/Game/Scripts/Editor/CiBuild.cs` и `.meta`, а также необходимые исходники проекта. Отправить в ветку `release`. Для ручного запуска `workflow_dispatch` файл должен также присутствовать в default branch репозитория.
-6. Открыть Actions → Unity Android CI → Run workflow → выбрать `release`. Push и PR в `release` также запускают проверку автоматически.
-7. Проверить шаг Activate Personal license (experimental), затем тесты и сборку. После успешного запуска скачать `android-<run_id>-<attempt>` в Artifacts; APK находится в `Builds/Android/` внутри архива.
+Checkout с Git LFS → проверка инструментов и лицензии → восстановление NuGetForUnity → EditMode → непустой успешный NUnit XML → Android IL2CPP ARM64 Development APK → проверка файлов зависимостей. Используется [Run-UnityChecks.ps1](../Scripts/ci/Run-UnityChecks.ps1). Сборка с debug-подписью предназначена для испытаний.
 
-Скрипт `Scripts/ci/Activate-PersonalLicense.sh` импортирует файл через `-manualLicenseFile`, затем запускает пустой проект с учётными данными и проверяет `unity license status`. Любой неуспех останавливает job до тестов. Нет `|| true`, маскирующего ошибку активации. Вход через Editor не является входом `unity auth login`; CLI использует уже установленную машинную лицензию.
+Артефакт `android-<run_id>-<attempt>` хранится 30 дней. Содержит метаданные коммита, XML, очищенные логи, при успешной сборке APK и SHA256. При ошибке тестов сборка пропускается. После успешной подготовки и очистки логов публикуются доступные отчёты. При раннем отказе артефакта может не быть. Не публикуйте сырые журналы runner.
 
-Файл, пробный проект и сырые логи активации находятся в `$RUNNER_TEMP`, не публикуются и очищаются через `always()`. Personal не возвращается командой для серийных лицензий; временная машина уничтожается GitHub. Удаление локального файла не является возвратом серверной активации. Лимиты/состояние лицензии проверяются в Unity при соответствующей ошибке. Локальная лицензия разработчика этим workflow не изменяется.
+Для локальной проверки обработки ошибок выполните `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Scripts\ci\Test-UnityChecks.ps1`. Скрипт имитирует ответы CLI. Для приёмки ЛР 8 нужны реальный успешный запуск, установка APK на Android и отдельные проверки отказов тестов и сборки.
 
-Если активация упала, не считать это ошибкой тестов и не обходить её проверку. Нужно проверить наличие настоящего `.ulf`, совпадение аккаунта и доступность его входа; переносимость Personal на свежую Linux-машину может оказаться ограничением данного подхода. Реальный успешный прогон после настройки секретов остаётся обязательной приёмкой.
+## История перехода
 
-Проверка изменений 01.12.2026: actionlint 1.7.12 и `bash -n` прошли; защитный отказ локального запуска скрипта проверен. Локальная активация не выполнялась. C# не менялся, повторные Unity-тесты и сборка для этого изменения не запускались.
-
-## Проверки и артефакты
-
-Checkout скачивает LFS, затем выполняются `git lfs fsck`, восстановление закреплённого NuGet CLI и пакетов до первого импорта Unity. UPM использует `Packages/packages-lock.json`; после сборки проверяется отсутствие изменений файлов зависимостей. CLI устанавливается официальным установщиком из stable-канала, его фактическая версия записывается в метаданные. Сторонние Actions закреплены полными SHA.
-
-EditMode и APK последовательно выполняются в одном job, чтобы использовать одну установку Editor и одну активацию. После провала тестов APK не собирается. Android APK предназначен для ручной установки и подписан debug-ключом временного runner; это не релиз для магазина, debug-ключ между запусками не сохраняется.
-
-Artifact `android-<run_id>-<attempt>` хранит XML, логи, `build-metadata.json` и APK 30 дней. При провале публикуются уже созданные отчёты, но job остаётся ошибочным. Метаданные содержат реальный checkout commit (для PR это merge commit), source SHA, ссылку на run, версии Unity/CLI и UTC. Это доставка тестовой сборки через Actions; публикация в Google Play не настроена.
-
-Внешние fork PR не исполняются с секретами: отдельный job выдаёт ошибку о необходимости доверенного запуска, основной пропускается. После ревью сопровождающий переносит изменения в ветку этого репозитория и запускает обычную проверку. Не использовать `pull_request_target` для запуска кода PR с секретами.
-
-После настройки лицензии выполнить успешный workflow, скачать artifact и проверить установку APK. В отдельной тестовой ветке проверить падение теста и сборки: job должен завершиться ошибкой, APK после неуспешных тестов отсутствовать, доступные отчёты сохраняться. Эти реальные GitHub-прогоны пока не выполнены; локальная проверка их не заменяет. ARCore и LAN/Wi-Fi остаются ручной приёмкой.
-
-Локальная проверка 30.11.2026: NuGet restore прошёл; EditMode 569/569 Passed; `unity build --target Android --execute-method Game.Editor.CiBuild.BuildAndroid` завершился с кодом 0 и создал APK 96 644 549 байт с `lib/arm64-v8a/libil2cpp.so`. Actionlint 1.7.12 проверил workflow без ошибок (без дополнительных shellcheck/pyflakes). Проверка обработки отчётов с подменой внешнего CLI подтвердила отказ при Failed, пустом или отсутствующем NUnit XML. В логе локальной сборки есть предупреждение о проверке подписи LicensingClient; оно не помешало успешной сборке.
-
-## Проверка ЛР 8, 12.12.2026
-
-EditMode: 650/650 Passed; actionlint 1.7.12: exit 0 (без shellcheck/pyflakes). Шесть fixtures Scripts/ci/Test-UnityChecks.ps1 проверяют запрет сборки после неуспешных тестов и сохранение ошибки build. Это локальная подмена CLI; реальные негативные GitHub-прогоны ещё открыты.
-
-Read-only API подтвердил доступность workflow и имена трёх секретов. Последний [run 46477228969](https://github.com/splittech/pudge-wars-ar/actions/runs/46477228969) остановился на активации лицензии. Значения секретов не читались и не менялись. Метаданные теперь записываются перед активацией. Подробные доказательства и локальные артефакты: [Lab08](Reports/Labs/Lab08/README.md).
-
-Финальная локальная Android-сборка ЛР 8: exit 0, IL2CPP ARM64 Development APK 80 324 257 байт, apksigner verify Passed (v2), SHA256 4434F1ECEE653CE9A8DDC9B3547A7F8E25380DB42CD70A93FD269F34C20518C3. [Manifest](Reports/Labs/Lab08/raw/build-manifest.json). adb devices -l пуст; установка не проверена. Локальное предупреждение LicensingClient has failed validation не помешало build и не заменяет облачную активацию.
+[Облачная попытка](https://github.com/splittech/pudge-wars-ar/actions/runs/49586179307) остановилась на импорте Personal. [Первый Windows-запуск](https://github.com/splittech/pudge-wars-ar/actions/runs/50063008905) прошёл checkout, затем PowerShell заблокировал временный скрипт до проверки лицензии. Для следующего запуска добавлена политика RemoteSigned на уровне задания.

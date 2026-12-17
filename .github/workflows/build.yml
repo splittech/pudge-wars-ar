@@ -33,6 +33,7 @@ jobs:
       run:
         shell: powershell
     env:
+      PSExecutionPolicyPreference: RemoteSigned
       UNITY_NON_INTERACTIVE: '1'
       DOTNET_ROLL_FORWARD: Major
       GIT_TERMINAL_PROMPT: '0'
